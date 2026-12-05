@@ -1,0 +1,293 @@
+{
+  "title": "PSEL: sampah jadi listrik, tapi prosesnya harus bersih",
+  "music": {
+    "mood": "serius",
+    "volume": 0.4
+  },
+  "emphasis": [
+    {
+      "start": 2.45,
+      "end": 3.75,
+      "scale": 1.3
+    },
+    {
+      "start": 12.1,
+      "end": 13.4,
+      "scale": 1.28
+    },
+    {
+      "start": 40.55,
+      "end": 41.9,
+      "scale": 1.3
+    },
+    {
+      "start": 51.3,
+      "end": 52.7,
+      "scale": 1.28
+    },
+    {
+      "start": 64.25,
+      "end": 65.4,
+      "scale": 1.28
+    },
+    {
+      "start": 82.1,
+      "end": 83.4,
+      "scale": 1.3
+    }
+  ],
+  "headlines": [
+    {
+      "start": 0.15,
+      "end": 5.5,
+      "kicker": "Kalian pilih mana?",
+      "title": "Lingkungan bersih atau tumpukan sampah?",
+      "icon": "Trash2",
+      "badge": "Isu"
+    },
+    {
+      "start": 40.4,
+      "end": 44.6,
+      "kicker": "Tunggu dulu...",
+      "title": "Jangan buru-buru puas!",
+      "icon": "Hourglass"
+    },
+    {
+      "start": 72.95,
+      "end": 77.15,
+      "kicker": "Ayo bareng-bareng",
+      "title": "Kawal PSEL secara objektif",
+      "icon": "ShieldCheck"
+    }
+  ],
+  "broll": [
+    {
+      "type": "icons",
+      "start": 7.5,
+      "end": 11.0,
+      "heading": "Masalah sampah bukan cuma soal...",
+      "items": [
+        {
+          "icon": "Wind",
+          "label": "Bau"
+        },
+        {
+          "icon": "EyeOff",
+          "label": "Pemandangan"
+        }
+      ],
+      "times": [
+        8.6,
+        9.25
+      ]
+    },
+    {
+      "type": "icons",
+      "start": 19.35,
+      "end": 23.6,
+      "heading": "PSEL = sampah diolah jadi listrik",
+      "items": [
+        {
+          "icon": "Trash2",
+          "label": "Sampah"
+        },
+        {
+          "icon": "Factory",
+          "label": "Fasilitas PSEL"
+        },
+        {
+          "icon": "Zap",
+          "label": "Energi listrik"
+        }
+      ],
+      "times": [
+        19.6,
+        20.8,
+        22.6
+      ]
+    },
+    {
+      "type": "stat",
+      "start": 27.0,
+      "end": 31.25,
+      "heading": "Kapasitas PSEL",
+      "value": 30000,
+      "prefix": ">",
+      "suffix": " ton",
+      "label": "sampah per hari",
+      "icon": "Truck"
+    },
+    {
+      "type": "locations",
+      "start": 31.25,
+      "end": 40.25,
+      "heading": "Progres pembangunan PSEL",
+      "items": [
+        {
+          "name": "Denpasar Raya",
+          "status": "Berjalan"
+        },
+        {
+          "name": "Bekasi",
+          "status": "Berjalan"
+        },
+        {
+          "name": "Bogor Raya",
+          "status": "Berjalan"
+        },
+        {
+          "name": "Palembang",
+          "status": "Persiapan",
+          "tone": "amber"
+        },
+        {
+          "name": "Bantar Gebang",
+          "status": "Pembangunan"
+        }
+      ],
+      "times": [
+        32.2,
+        33.3,
+        33.9,
+        34.85,
+        37.05
+      ]
+    },
+    {
+      "type": "warning",
+      "start": 44.8,
+      "end": 48.55,
+      "title": "Emisi & residu?",
+      "items": [
+        "Sampah belum terpilah",
+        "Residu tertinggal"
+      ],
+      "icon": "CloudAlert"
+    },
+    {
+      "type": "checklist",
+      "start": 55.25,
+      "end": 62.25,
+      "heading": "PSEL wajib:",
+      "items": [
+        "Tepat waktu",
+        "Aman dikelola",
+        "Terus diawasi"
+      ],
+      "times": [
+        56.15,
+        57.7,
+        58.85
+      ]
+    },
+    {
+      "type": "icons",
+      "start": 67.0,
+      "end": 72.85,
+      "heading": "Yang warga butuhkan",
+      "items": [
+        {
+          "icon": "Leaf",
+          "label": "Lingkungan bersih"
+        },
+        {
+          "icon": "Recycle",
+          "label": "Sampah tertangani"
+        },
+        {
+          "icon": "HeartPulse",
+          "label": "Hidup membaik"
+        }
+      ],
+      "times": [
+        68.05,
+        69.2,
+        70.8
+      ]
+    },
+    {
+      "type": "statement",
+      "start": 77.2,
+      "end": 81.5,
+      "text": "Jangan cuma berharap bersih. Pastikan prosesnya juga bersih.",
+      "highlight": [
+        "prosesnya",
+        "bersih."
+      ]
+    }
+  ],
+  "cta": {
+    "start": 49.0,
+    "end": 53.8,
+    "text": "Simpan video ini",
+    "sub": "biar nggak lupa kawal PSEL",
+    "icon": "Bookmark"
+  },
+  "headWidth": 0.4,
+  "defaultBackground": "spotlight",
+  "backgrounds": [
+    {
+      "start": 0,
+      "end": 5.6,
+      "motion": "spotlight"
+    },
+    {
+      "start": 5.6,
+      "end": 17.4,
+      "query": "garbage pile",
+      "media": "video"
+    },
+    {
+      "start": 17.4,
+      "end": 23.7,
+      "query": "power plant",
+      "media": "video"
+    },
+    {
+      "start": 23.7,
+      "end": 31.2,
+      "query": "landfill",
+      "media": "video"
+    },
+    {
+      "start": 31.2,
+      "end": 40.35,
+      "query": "city traffic aerial",
+      "media": "video"
+    },
+    {
+      "start": 40.35,
+      "end": 48.6,
+      "query": "factory smoke pollution",
+      "media": "video"
+    },
+    {
+      "start": 48.6,
+      "end": 55.2,
+      "query": "polluted river trash",
+      "media": "video"
+    },
+    {
+      "start": 55.2,
+      "end": 62.3,
+      "motion": "neon"
+    },
+    {
+      "start": 62.3,
+      "end": 72.9,
+      "query": "green park trees",
+      "media": "video"
+    },
+    {
+      "start": 72.9,
+      "end": 81.5,
+      "motion": "particles"
+    },
+    {
+      "start": 81.5,
+      "end": 83.41,
+      "query": "indonesia flag",
+      "media": "video"
+    }
+  ]
+}

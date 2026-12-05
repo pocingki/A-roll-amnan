@@ -1,0 +1,352 @@
+"""Validasi plan.json + menyusun props.json untuk Remotion (termasuk jadwal SFX otomatis)."""
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+FPS = 30
+MOTION_BG = {"spotlight", "neon", "particles"}
+CUTAWAY_KINDS = {"footage", "kinetic", "object"}
+TRANSITIONS = {"cut", "flash", "zoom", "whip", "glitch"}
+LINE_STYLES = {"big", "small", "script", "block"}
+BROLL_TYPES = {"stat", "checklist", "locations", "timeline", "warning", "compare", "statement", "icons", "phone", "photo"}
+
+
+class PlanError(Exception):
+    pass
+
+
+def lucide_icons(root: Path) -> set[str]:
+    cache = root / "public" / "work" / "_icons.txt"
+    if not cache.exists():
+        r = subprocess.run(
+            ["node", "-e", "console.log(Object.keys(require('lucide-react').icons).join('\\n'))"],
+            capture_output=True, text=True, cwd=root,
+        )
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(r.stdout, encoding="utf-8")
+    return set(cache.read_text(encoding="utf-8").split())
+
+
+def _item_delays(n: int, start: float, end: float, times: list[float] | None = None) -> list[float]:
+    """Sama persis dengan itemDelays() di src/broll/bodies.tsx (hasil dalam detik absolut)."""
+    out = []
+    for i in range(n):
+        if times and i < len(times):
+            out.append(max(start, times[i]))
+        else:
+            frames = round(8 + (i * ((end - start) * FPS * 0.65)) / max(1, n))
+            out.append(start + frames / FPS)
+    return out
+
+
+# Nama ikon lama/umum -> nama di lucide versi terpasang
+ICON_ALIASES = {
+    "Trash2": "Trash", "TriangleAlert": "TriangleExclamationPoint", "AlertTriangle": "TriangleExclamationPoint",
+    "Warning": "TriangleExclamationPoint", "AlertCircle": "CircleAlert", "CloudAlert": "CloudFog",
+    "Smoke": "CloudFog", "Money": "Banknote", "Users2": "Users", "CheckCircle": "CircleCheck",
+    "XCircle": "CircleX", "Electricity": "Zap", "Lightning": "Zap", "Garbage": "Trash",
+}
+
+
+def resolve_icon(name: str, icons: set[str]) -> str:
+    if name in icons:
+        return name
+    for cand in (ICON_ALIASES.get(name), name.rstrip("0123456789")):
+        if cand and cand in icons:
+            return cand
+    low = name.lower()
+    for i in sorted(icons, key=len):
+        if i.lower().startswith(low) or low.startswith(i.lower()) and len(i) > 3:
+            return i
+    return "Sparkles"
+
+
+def validate(plan: dict, duration: float, icons: set[str]) -> list[str]:
+    warn: list[str] = []
+
+    def chk_time(o: dict, what: str) -> None:
+        if not (0 <= o["start"] < o["end"]):
+            raise PlanError(f"{what}: start/end tidak valid ({o['start']}–{o['end']})")
+        if o["end"] > duration + 0.05:
+            warn.append(f"{what}: end {o['end']} melewati durasi {duration:.2f}, dipotong")
+            o["end"] = round(duration, 3)
+
+    def chk_icon(obj: dict, what: str) -> None:
+        name = obj.get("icon")
+        if not name or not icons or name in icons:
+            return
+        fixed = resolve_icon(name, icons)
+        warn.append(f"{what}: ikon '{name}' tidak ada di lucide → pakai '{fixed}'")
+        obj["icon"] = fixed
+
+    for i, h in enumerate(plan.get("headlines", [])):
+        chk_time(h, f"headline[{i}]")
+        if not h.get("title"):
+            raise PlanError(f"headline[{i}] wajib punya title")
+        chk_icon(h, f"headline[{i}]")
+
+    broll = sorted(plan.get("broll", []), key=lambda b: b["start"])
+    for i, b in enumerate(broll):
+        chk_time(b, f"broll[{i}]")
+        if b.get("type") not in BROLL_TYPES:
+            raise PlanError(f"broll[{i}]: type '{b.get('type')}' tidak dikenal. Pilihan: {sorted(BROLL_TYPES)}")
+        if b["end"] - b["start"] < 1.2:
+            warn.append(f"broll[{i}] ({b['type']}) kurang dari 1.2 detik, terlalu cepat dibaca")
+        if i and b["start"] < broll[i - 1]["end"]:
+            warn.append(f"broll[{i}] tumpang tindih dengan sebelumnya → awalnya digeser")
+            b["start"] = broll[i - 1]["end"]
+        chk_icon(b, f"broll[{i}]")
+        for it in b.get("items", []) if b["type"] == "icons" else []:
+            chk_icon(it, f"broll[{i}].items")
+    plan["broll"] = broll
+
+    st = plan.get("stepTracker")
+    if st:
+        chk_time(st, "stepTracker")
+        if len(st.get("marks", [])) != len(st.get("steps", [])):
+            raise PlanError("stepTracker: jumlah marks harus sama dengan jumlah steps")
+    if plan.get("cta"):
+        chk_time(plan["cta"], "cta")
+        chk_icon(plan["cta"], "cta")
+    for i, z in enumerate(plan.get("zooms", []) or []):
+        chk_time(z, f"zoom[{i}]")
+
+    cws = sorted(plan.get("cutaways", []), key=lambda c: c["start"])
+    for i, c in enumerate(cws):
+        w = f"cutaway[{i}] ({c.get('kind')} {c['start']} dtk)"
+        chk_time(c, w)
+        if c.get("kind") not in CUTAWAY_KINDS:
+            raise PlanError(f"{w}: kind harus salah satu {sorted(CUTAWAY_KINDS)}")
+        for k in ("in", "out"):
+            if c.get(k) and c[k] not in TRANSITIONS:
+                raise PlanError(f"{w}: transisi '{c[k]}' tidak dikenal. Pilihan: {sorted(TRANSITIONS)}")
+        if c["kind"] == "footage" and not c.get("file"):
+            raise PlanError(f"{w}: footage butuh 'file'")
+        if c["kind"] == "kinetic":
+            if not c.get("lines"):
+                raise PlanError(f"{w}: kinetic butuh 'lines'")
+            for ln in c["lines"]:
+                if ln.get("style", "big") not in LINE_STYLES:
+                    raise PlanError(f"{w}: style '{ln.get('style')}' tidak dikenal. Pilihan: {sorted(LINE_STYLES)}")
+                if len(ln.get("text", "")) > 22:
+                    warn.append(f"{w}: baris '{ln['text']}' panjang → huruf mengecil; pecah jadi 2 baris")
+            if len(c["lines"]) > 5:
+                warn.append(f"{w}: lebih dari 5 baris, terlalu padat")
+        if c["kind"] == "object":
+            c.setdefault("icon", "Sparkles")
+            chk_icon(c, w)
+        if c["end"] - c["start"] < 0.8:
+            warn.append(f"{w}: kurang dari 0.8 detik, terlalu cepat")
+        if c.get("focus") is not None and not (isinstance(c["focus"], list) and len(c["focus"]) == 2):
+            raise PlanError(f"{w}: focus harus [x, y] dengan nilai 0..1")
+        if i and c["start"] < cws[i - 1]["end"]:
+            warn.append(f"{w}: tumpang tindih dengan cutaway sebelumnya → awalnya digeser")
+            c["start"] = cws[i - 1]["end"]
+        # grafik lain tertutup cutaway (layar penuh)
+        for o in plan.get("broll", []) + plan.get("headlines", []):
+            if o["start"] < c["end"] - 0.2 and o["end"] > c["start"] + 0.2:
+                warn.append(f"{w}: menutupi grafik/headline di {o['start']} dtk — geser salah satunya")
+    plan["cutaways"] = cws
+    if duration and cws:
+        share = sum(c["end"] - c["start"] for c in cws) / duration
+        if share > 0.6:
+            warn.append(f"cutaway {share:.0%} dari durasi — pembicara jarang tampil (ideal 20–45%)")
+    return warn
+
+
+def auto_zooms(sentences: list[dict], broll: list[dict], emphasis: list[dict]) -> list[dict]:
+    """Punch-in bergantian tiap kalimat (1.0 ↔ 1.14), plus zoom tegas di momen penekanan."""
+    zooms = [
+        {"start": max(0.0, s["s"] - 0.05), "end": s["e"] + 0.05, "scale": 1.14}
+        for i, s in enumerate(sentences)
+        if i % 2 == 1
+    ]
+    # zoom tegas memotong zoom kalimat yang bertumpuk dengannya
+    for e in emphasis:
+        ez = {"start": e["start"], "end": e["end"], "scale": e.get("scale", 1.3)}
+        cut: list[dict] = []
+        for z in zooms:
+            if z["end"] <= ez["start"] or z["start"] >= ez["end"]:
+                cut.append(z)
+                continue
+            if z["start"] < ez["start"]:
+                cut.append({**z, "end": ez["start"]})
+            if z["end"] > ez["end"]:
+                cut.append({**z, "start": ez["end"]})
+        zooms = cut + [ez]
+    zooms.sort(key=lambda z: z["start"])
+    return [z for z in zooms if z["end"] - z["start"] > 0.2]
+
+
+def sfx_cues(plan: dict, has_number_riser: bool = True) -> list[dict]:
+    cues: list[dict] = []
+
+    def add(name: str, t: float, vol: float) -> None:
+        cues.append({"src": f"sfx/{name}.wav", "start": round(max(0.0, t), 3), "volume": vol})
+
+    for h in plan.get("headlines", []):
+        if h.get("number") is not None:
+            if has_number_riser:
+                add("riser", h["start"] - 1.3, 0.22)
+            add("impact", h["start"], 0.5)
+        else:
+            add("pop", h["start"], 0.45)
+        if h.get("icon"):
+            add("pop", h["start"] + 14 / FPS, 0.35)
+
+    for b in plan.get("broll", []):
+        s, e = b["start"], b["end"]
+        add("whoosh", s - 0.12, 0.45)
+        add("whoosh_out", e - 0.3, 0.22)
+        t = b["type"]
+        if t == "checklist":
+            for at in _item_delays(len(b["items"]), s, e, b.get("times")):
+                add("ding", at, 0.3)
+        elif t in ("locations", "icons"):
+            for at in _item_delays(len(b["items"]), s, e, b.get("times")):
+                add("pop", at, 0.4)
+        elif t == "stat":
+            count_end = s + max(12, (e - s) * FPS * 0.55) / FPS
+            k = s + 6 / FPS
+            while k < count_end:
+                add("tick", k, 0.12)
+                k += 0.075
+            add("ding", count_end, 0.32)
+        elif t == "warning":
+            add("glitch", s + 0.05, 0.3)
+            add("bass_drop", s + 0.05, 0.4)
+        elif t == "compare":
+            add("impact", s + 8 / FPS, 0.35)
+        elif t == "timeline":
+            for i in range(len(b["stages"])):
+                add("pop", s + (i * 5) / FPS + 0.1, 0.25)
+
+    tr_sfx = {"flash": [("impact", 0.0, 0.32), ("whoosh", -0.1, 0.35)], "zoom": [("whoosh", -0.12, 0.45)],
+              "whip": [("whoosh", -0.08, 0.5)], "glitch": [("glitch", 0.0, 0.35)], "cut": [("pop", 0.0, 0.3)]}
+    for c in plan.get("cutaways", []):
+        for name, dt, vol in tr_sfx[c.get("in", "flash")]:
+            add(name, c["start"] + dt, vol)
+        if c.get("out", "zoom") != "cut":
+            add("whoosh_out", c["end"] - 0.25, 0.25)
+        if c["kind"] == "kinetic":
+            lines = c["lines"]
+            for i, ln in enumerate(lines[1:], 1):
+                at = ln.get("at", c["start"] + (4 + i * (c["end"] - c["start"]) * FPS * 0.6 / len(lines)) / FPS)
+                add("bass_drop" if ln.get("style") == "block" else "pop", at, 0.3 if ln.get("style") == "block" else 0.25)
+        elif c["kind"] == "object":
+            add("riser", c["start"] - 0.9, 0.15)
+            add("ding", c["start"] + 0.45, 0.3)
+
+    st = plan.get("stepTracker")
+    if st:
+        for m in st["marks"]:
+            add("pop", m, 0.4)
+    if plan.get("cta"):
+        add("pop", plan["cta"]["start"], 0.45)
+        add("ding", plan["cta"]["start"] + 0.25, 0.25)
+    for z in plan.get("emphasis", []):
+        add("bass_drop", z["start"], 0.25)
+
+    level = float(plan.get("sfxLevel", 1.0))
+    for c in plan.get("sfx", []):  # SFX tambahan manual dari plan
+        add(c["name"], c["start"], c.get("volume", 0.4))
+    for c in cues:
+        c["volume"] = round(c["volume"] * level, 3)
+    return sorted(cues, key=lambda c: c["start"])
+
+
+def pick_music(root: Path, mood: str) -> str | None:
+    if mood == "none":
+        return None
+    own = root / "public" / "music" / mood
+    if own.is_dir():
+        files = sorted([p for p in own.iterdir() if p.suffix.lower() in (".mp3", ".wav", ".m4a", ".ogg")])
+        if files:
+            return f"music/{mood}/{files[0].name}"
+    synth = root / "public" / "music" / f"synth_{mood}.mp3"
+    if synth.exists():
+        return f"music/synth_{mood}.mp3"
+    raise PlanError(f"musik mood '{mood}' tidak ada. Jalankan: python pipeline/run.py setup")
+
+
+def build_props(root: Path, job: str) -> tuple[dict, list[str]]:
+    jd = root / "public" / "work" / job
+    meta = json.loads((jd / "meta.json").read_text(encoding="utf-8"))
+    plan = json.loads((jd / "plan.json").read_text(encoding="utf-8"))
+    words = json.loads((jd / "words.json").read_text(encoding="utf-8"))
+    sentences = json.loads((jd / "sentences.json").read_text(encoding="utf-8"))
+    duration = meta["duration"]
+
+    import stock
+
+    warnings = validate(plan, duration, lucide_icons(root))
+    bgs = sorted(plan.get("backgrounds", []), key=lambda b: b["start"])
+    for i, b in enumerate(bgs):
+        if not (0 <= b["start"] < b["end"]):
+            raise PlanError(f"background[{i}]: start/end tidak valid")
+        b["end"] = min(b["end"], duration)
+        if not (b.get("file") or b.get("query") or b.get("motion")):
+            raise PlanError(f"background[{i}]: isi 'file' (footage kamu), 'motion' (spotlight/neon/particles), atau 'query'")
+        if b.get("motion") and b["motion"] not in MOTION_BG:
+            raise PlanError(f"background[{i}]: motion '{b['motion']}' tidak dikenal. Pilihan: {sorted(MOTION_BG)}")
+    import footage
+
+    fdir = Path(meta.get("footage_dir") or root / "input" / "footage")
+    footage.resolve_files(root, job, fdir, bgs, warnings, "background")
+    footage.resolve_files(root, job, fdir, [b for b in plan["broll"] if b["type"] in ("photo", "phone")], warnings, "broll")
+    for b in plan["broll"]:
+        if b["type"] in ("photo", "phone") and not b.get("src"):
+            raise PlanError(f"broll {b['type']} di {b['start']} dtk butuh 'file' (nama file di folder footage)")
+    footage.resolve_files(root, job, fdir, [c for c in plan.get("cutaways", []) if c.get("file")], warnings, "cutaway", kind_key="media")
+    backgrounds, bg_warns = stock.resolve(root, job, bgs)
+    warnings += bg_warns
+    # screenshot (contain) harus terbaca: jangan ditimpa B-roll/headline
+    for bg in bgs:
+        if bg.get("fit") != "contain":
+            continue
+        for b in plan["broll"] + plan.get("headlines", []):
+            if b["start"] < bg["end"] - 0.3 and b["end"] > bg["start"] + 0.3:
+                warnings.append(f"screenshot '{bg.get('file')}' ({bg['start']}-{bg['end']} dtk) tertimpa grafik di {b['start']} dtk — geser salah satunya")
+    # gabungkan motion yang sama dan bersambung (supaya animasinya tidak mulai ulang)
+    merged: list[dict] = []
+    for b in backgrounds:
+        prev = merged[-1] if merged else None
+        if prev and b.get("motion") and prev.get("motion") == b["motion"] and abs(prev["end"] - b["start"]) < 0.05:
+            prev["end"] = b["end"]
+        else:
+            merged.append(dict(b))
+    backgrounds = merged
+    person = meta.get("person")
+    if not person:
+        raise PlanError("Data badan belum ada. Jalankan ulang: python pipeline/run.py prepare ...")
+    zooms = plan.get("zooms") or auto_zooms(sentences, plan["broll"], plan.get("emphasis", []))
+    music_cfg = plan.get("music", {})
+    music_src = pick_music(root, music_cfg.get("mood", "serius"))
+
+    props = {
+        "fps": FPS,
+        "width": 1080,
+        "height": 1920,
+        "durationInFrames": int(round(duration * FPS)),
+        "voice": f"work/{job}/voice.wav",
+        "person": person,
+        "headWidth": float(plan.get("headWidth", 0.38)),
+        "backgrounds": backgrounds,
+        "defaultBackground": plan.get("defaultBackground", "spotlight"),
+        "words": words,
+        "sentences": sentences,
+        "zooms": zooms,
+        "headlines": plan.get("headlines", []),
+        "stepTracker": plan.get("stepTracker"),
+        "broll": plan["broll"],
+        "cta": plan.get("cta"),
+        "captions": {"enabled": plan.get("captions", True)},
+        "music": {"src": music_src, "volume": float(music_cfg.get("volume", 0.4))} if music_src else None,
+        "sfx": sfx_cues(plan),
+        "progressBar": plan.get("progressBar", False),
+        "cutaways": plan.get("cutaways", []),
+    }
+    (jd / "props.json").write_text(json.dumps(props, ensure_ascii=False, indent=1), encoding="utf-8")
+    return props, warnings

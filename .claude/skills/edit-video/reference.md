@@ -1,0 +1,173 @@
+# Referensi plan.json
+
+Semua waktu dalam **detik** (ambil dari `words.json`). Durasi video ada di `meta.json`.
+Contoh lengkap yang sudah teruji: `examples/plan-psel.json` di folder skill ini.
+
+## Struktur
+
+```jsonc
+{
+  "title": "judul internal",
+  "music": { "mood": "serius" | "semangat" | "santai" | "none", "volume": 0.4 },
+  "headWidth": 0.40,           // lebar kepala = 40% lebar layar (badan di bawah, seperti referensi)
+  "defaultBackground": "spotlight",   // latar motion bila tidak ada entri backgrounds
+  "backgrounds": [ ... ],      // latar di belakang badan, berganti sesuai isi (lihat bawah)
+  "captions": true,            // subtitle per kata (default true)
+  "progressBar": true,         // garis progres neon di atas (default true)
+  "sfxLevel": 1.0,             // pengali volume semua SFX
+  "emphasis": [ { "start": 2.45, "end": 3.75, "scale": 1.3 } ],  // zoom tegas + bass drop
+  "zooms": null,               // biarkan kosong → punch-in otomatis tiap kalimat bergantian
+  "headlines": [ ... ],
+  "stepTracker": null,
+  "broll": [ ... ],
+  "cta": { "start": 49, "end": 53.8, "text": "Simpan video ini", "sub": "biar nggak lupa", "icon": "Bookmark" },
+  "sfx": [ { "name": "riser", "start": 10.2, "volume": 0.3 } ]   // tambahan manual (opsional)
+}
+```
+
+### Badan & latar
+Badan sudah dipotong otomatis dari latar aslinya (AI) dan selalu tampil di bawah layar; kepala
+mulai kira-kira di tengah layar. Setengah atas layar = ruang headline & motion grafik.
+`headWidth` 0.34–0.42 (default 0.38). Lebih kecil = badan lebih kecil, ruang grafik lebih luas.
+
+### Zona aman TikTok (otomatis)
+Semua teks & grafik ditaruh di antara y=290 (di bawah tab "Untuk Anda"; patokan logo di editan
+user) dan atas kepala; kanan 150 px dikosongkan untuk tombol like/komentar. Subtitle tepat di
+atas kepala, jadi tidak tertimpa caption & nama profil TikTok di bawah. Karena ruangnya ±600 px,
+tulis teks pendek. Cek dengan `still --safe` (area merah = tertutup UI TikTok).
+
+### backgrounds — latar di belakang badan
+```json
+{ "start": 0,    "end": 5.6,  "motion": "spotlight" },
+{ "start": 5.6,  "end": 17.4, "file": "tumpukan sampah.mp4", "from": 3 },
+{ "start": 17.4, "end": 23.7, "file": "berita psel.jpg", "fit": "contain" },
+{ "start": 23.7, "end": 31.2, "file": "tpa.jpg", "dim": 0.35 }
+```
+- `file`: footage user di `input/footage/` (lihat daftar & lembar kontak dari perintah
+  `footage`). **Lihat dulu `footage_sheet.jpg`** supaya tahu isi tiap file, lalu cocokkan dengan
+  kalimat yang sedang diucapkan. Satu file boleh dipakai lebih dari sekali.
+  - `fit`: `cover` (default, penuh layar, foto pakai zoom pelan) atau `contain` (tampil utuh di
+    area atas dengan latar buram — untuk **screenshot berita, judul artikel, dokumen, tweet,
+    grafik**). Saat `contain`, **jangan pasang B-roll/headline di waktu yang sama** (biar
+    screenshot terbaca); subtitle tetap jalan.
+  - `from`: detik mulai potongan video (default 0). `dim`: penggelapan 0–1 (default 0.3).
+- `motion`: `spotlight` (ruangan gelap + lampu sorot + kertas melayang — cocok untuk pembuka/
+  penutup/berita), `neon` (gradasi hijau + grid), `particles` (titik neon melayang).
+- `query` (opsional, butuh `PEXELS_API_KEY`): kata kunci bahasa Inggris untuk stok Pexels.
+  Tanpa key → otomatis jadi motion. Utamakan `file` dari user.
+- Ganti latar mengikuti pergantian topik, tiap segmen 4–12 detik, tanpa celah (celah = latar
+  default). Pakai motion di pembuka (0–5 dtk) dan saat B-roll padat teks (checklist panjang).
+- **Kontras:** saat headline/B-roll tampil, latar foto/video otomatis diburamkan & digelapkan,
+  panel grafik berdasar gelap pekat, semua teks berbayangan. Tetap hindari footage yang
+  dominan hijau neon di belakang grafik hijau; naikkan `dim` (0.45–0.6) untuk footage terang/ramai.
+- Bagian tanpa footage yang cocok: pakai motion (jangan paksakan footage yang tidak nyambung).
+
+### cutaways — potongan layar penuh (pembicara tidak tampil)
+Gaya referensi `referensi/shafinacademy9_*.mp4`: video sering **cut** dari pembicara ke layar
+penuh lain lalu kembali. Pembicara TIDAK harus selalu tampil.
+```json
+"cutaways": [
+  { "start": 11.05, "end": 13.4, "kind": "kinetic", "in": "flash", "out": "zoom", "frame": true,
+    "lines": [ { "text": "sampah ini soal", "style": "small", "at": 11.1 },
+               { "text": "kesehatan", "style": "big", "at": 12.14 },
+               { "text": "warga", "style": "script", "color": "neon", "at": 12.56 } ] },
+  { "start": 23.7, "end": 26.9, "kind": "footage", "file": "berita psel.png", "fit": "contain",
+    "focus": [0.3, 0.25], "source": "Sumber: kompas.com", "in": "whip" },
+  { "start": 30.0, "end": 32.0, "kind": "footage", "file": "tpa bantar gebang.mp4", "from": 4 },
+  { "start": 15.9, "end": 17.4, "kind": "object", "icon": "Recycle", "label": "dikelola", "tone": "neon", "in": "zoom" }
+]
+```
+**Jenis**
+- `footage`: berita/screenshot (`fit: "contain"` → tampil utuh, latar buram, push-in ke `focus`
+  [x,y] 0..1 = letak judul/kalimat penting; `zoom` skala akhir, default 1.35), atau video/foto
+  suasana (`fit: "cover"`, default; `from` = detik mulai potongan video). `source` = kredit kecil.
+  → **Setiap kali kalimat menyebut berita/data/dokumen/tokoh dan ada footage-nya, cut ke situ.**
+- `kinetic`: tipografi layar penuh dari kata yang diucapkan (subtitle otomatis disembunyikan).
+  `lines[]` maks 4–5, tiap baris ≤ 16 karakter. `style`: `small` (pengantar), `big` (kata utama),
+  `script` (huruf sambung miring — 1 kata aksen), `block` (KAPITAL kondensasi — kata paling keras,
+  mis. angka/"PALSU"/"BAHAYA"). `color`: white/neon/red/amber — 1 warna aksen per kartu, merah
+  untuk hal negatif. `at` = detik kata itu diucapkan (words.json) → baris muncul tepat saat
+  diucapkan. `frame: true` = bingkai sudut. Boleh `file` untuk latar buram.
+  → Untuk hook, kalimat kunci, angka besar, pertanyaan retoris, punchline.
+- `object`: ikon lucide raksasa berputar 3D + label `[ label ]`. Untuk benda/konsep tunggal
+  (uang → `Banknote`, listrik → `Zap`, sampah → `Trash`, rumah sakit → `Hospital`).
+
+**Transisi** `in` / `out`: `flash` (kilat putih + impact, default masuk), `zoom` (default keluar),
+`whip` (geser cepat — cocok ke footage/berita), `glitch` (hal negatif/mengejutkan), `cut`.
+SFX transisi otomatis. Variasikan, jangan pakai yang sama berturut-turut.
+
+**Ritme**
+- Cutaway 20–45% durasi, tiap 1–4 detik (kinetic 1.5–3.5, footage berita 2.5–5).
+- Jarak antar-cutaway ±3–10 detik — kembali ke pembicara di antaranya.
+- Cutaway menutupi layar penuh → **jangan** di waktu yang sama dengan B-roll/headline/CTA
+  (`check` memberi peringatan). Dibagi: grafik informasi → B-roll; penekanan & bukti → cutaway.
+- Buka video dengan cutaway (hook) bila kalimat pertama kuat.
+
+### headlines — teks besar di atas (gaya video contoh 1)
+```json
+{ "start": 0.15, "end": 5.5, "number": 1, "total": 3, "kicker": "Trik pertama",
+  "title": "Matikan tanda dibaca", "icon": "EyeOff", "badge": "Trik" }
+```
+- `number` + `total` → angka besar + penanda 1—2—3 (untuk konten bernomor).
+- Tanpa `number` → hanya kicker + judul + ikon (untuk hook / poin penting).
+- Judul ≤ 30 karakter supaya tetap besar. Kicker ≤ 25 karakter.
+- Jangan tumpang tindih dengan B-roll (B-roll menutupi layar penuh).
+
+### stepTracker — panel langkah (gaya video contoh 2)
+```json
+{ "start": 3.0, "end": 58.0, "title": "Optimasi profil", "steps": ["Foto jelas", "Nama + keyword", "Bio 3 baris"],
+  "marks": [3.2, 18.5, 35.0] }
+```
+`marks[i]` = detik saat langkah ke-i mulai dibahas. Pakai untuk tutorial 3–7 langkah yang panjang;
+jangan dipakai bersamaan dengan headline bernomor.
+
+### broll — motion grafik di area atas
+Field umum: `type`, `start`, `end`, `heading` (teks di atas, ≤ 34 karakter).
+Grafik tampil di area atas (di atas kepala) dan otomatis diperkecil agar muat; badan tetap
+terlihat. Karena ruangnya terbatas: checklist/lokasi maks 5 item, icons maks 3, teks item pendek.
+
+| type | Field | Kapan dipakai |
+|---|---|---|
+| `stat` | `value` (angka), `prefix`, `suffix`, `label`, `icon` | Angka penting → hitung naik |
+| `checklist` | `items[]`, `times[]`, `mode`: check/cross/number | Syarat, tips, daftar ≤ 4 |
+| `icons` | `items[{icon,label}]`, `times[]` | 2–4 konsep / alur A→B→C |
+| `locations` | `items[{name,status,tone}]`, `times[]` | Daftar kota/tempat + status. tone: neon/amber/red/white |
+| `timeline` | `stages[]`, `active` (index), `caption` | Tahapan / progres proyek |
+| `warning` | `title`, `items[]`, `icon` | Risiko, bahaya, "tapi..." |
+| `compare` | `left{title,items,good}`, `right{...}` | Mitos vs fakta, salah vs benar |
+| `statement` | `text`, `highlight[]` | Kalimat kunci / penutup (subtitle otomatis disembunyikan) |
+| `photo` | `file`, `label`, `caption`, `focus`, `contain` | **Orang yang dibahas** (foto tokoh + nama di pita neon), logo instansi, screenshot kecil. `focus` = posisi CSS (default "50% 25%" = wajah). `contain: true` untuk screenshot |
+| `phone` | `file` (footage), `caption` | Rekaman layar HP / screenshot aplikasi |
+
+`times[]` = detik munculnya tiap item → samakan dengan detik kata itu diucapkan (lihat words.json).
+Tanpa `times`, item muncul merata.
+
+### Ikon
+Nama ikon **lucide** dalam PascalCase. Daftar lengkap ada di `public/work/_icons.txt` (grep
+dulu!). Yang sering dipakai: `Trash`, `Recycle`, `Leaf`, `Zap`, `Factory`, `Truck`, `HeartPulse`,
+`ShieldCheck`, `EyeOff`, `Wind`, `Hourglass`, `Bookmark`, `MapPin`, `TrendingUp`, `Banknote`,
+`Users`, `Lightbulb`, `Target`, `Rocket`, `Clock`, `Smartphone`, `MessageCircle`, `CircleCheck`,
+`CircleX`, `TriangleExclamationPoint`, `CloudFog`, `Flame`, `Droplets`, `House`, `GraduationCap`.
+
+## Panduan gaya (ikuti kecuali user minta lain)
+
+1. **Detik 0–3 = hook.** Wajah + headline pertanyaan/janji. Jangan buka dengan B-roll.
+2. **B-roll 35–55% durasi**, tiap B-roll 3–9 detik, mulai tepat di awal kalimat/frasa yang
+   dibahas (≈0.1 dtk sebelum kata pertama). Beri jeda A-roll ≥ 2 detik di antara B-roll, kecuali
+   dua B-roll memang satu rangkaian (boleh menyambung langsung).
+3. **Pilih jenis B-roll dari isi kalimat**: angka → `stat`; daftar → `checklist`/`icons`;
+   tempat → `locations`; tahap → `timeline`; risiko → `warning`; kontras → `compare`;
+   kalimat pamungkas → `statement`. Variasikan, jangan pakai jenis yang sama 2× berturut-turut.
+4. **Konten bernomor** (3 tips, 5 langkah): headline `number`/`total` di awal tiap poin, atau
+   `stepTracker` untuk tutorial panjang.
+5. **Emphasis zoom** 4–8 kali per menit di kata yang ditekankan (1.2–1.4 dtk, scale 1.25–1.3),
+   di bagian A-roll saja.
+6. **CTA** sekali, di tengah (40–60% durasi) pada bagian A-roll: "Simpan video ini" / "Bagikan ke
+   temanmu" / "Follow untuk part 2".
+7. **Teks di layar** singkat dan padat (bukan menyalin kalimat utuh), ejaan baku, angka pakai
+   format Indonesia (30.000). Angka yang tidak yakin → jangan ditampilkan, tanyakan user.
+8. **Musik**: berita/isu sosial/edukasi serius → `serius`; tips/motivasi/jualan → `semangat`;
+   cerita/lifestyle → `santai`. User bisa menaruh musik sendiri di `public/music/<mood>/`.
+9. SFX dibuat otomatis dari plan (whoosh di transisi, pop di item, ding di checklist, impact di
+   angka, riser sebelum headline bernomor). Tambah manual lewat `sfx` hanya bila perlu.
+   Nama SFX: whoosh, whoosh_out, pop, ding, riser, impact, tick, glitch, bass_drop.

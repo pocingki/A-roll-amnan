@@ -1,0 +1,94 @@
+import React, { useMemo } from "react";
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import type { Broll, Word, Cutaway } from "../types";
+import { C, FONT, SAFE } from "../theme";
+
+type Group = { words: Word[]; s: number; e: number };
+
+const MAX_WORDS = 4;
+const MAX_CHARS = 24;
+
+export const groupWords = (words: Word[]): Group[] => {
+  const groups: Group[] = [];
+  let cur: Word[] = [];
+  const flush = () => {
+    if (cur.length) groups.push({ words: cur, s: cur[0].s, e: cur[cur.length - 1].e });
+    cur = [];
+  };
+  words.forEach((w, i) => {
+    const prev = words[i - 1];
+    const chars = cur.reduce((n, x) => n + x.w.length + 1, 0) + w.w.length;
+    const gap = prev ? w.s - prev.e : 0;
+    if (cur.length >= MAX_WORDS || chars > MAX_CHARS || gap > 0.35) flush();
+    cur.push(w);
+    if (/[.,!?;:]$/.test(w.w)) flush();
+  });
+  flush();
+  // tiap grup tampil sampai grup berikutnya mulai (maks +0.4 dtk setelah kata terakhir)
+  groups.forEach((g, i) => {
+    const next = groups[i + 1];
+    g.e = next ? Math.min(next.s, g.e + 0.4) : g.e + 0.4;
+  });
+  return groups;
+};
+
+export const Captions: React.FC<{ words: Word[]; broll: Broll[]; cutaways: Cutaway[]; top: number }> = ({ words, broll, cutaways, top: baseTop }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const t = frame / fps;
+  const groups = useMemo(() => groupWords(words), [words]);
+  const g = groups.find((g) => t >= g.s && t < g.e);
+  if (!g) return null;
+
+  const cur = broll.find((b) => t >= b.start && t < b.end);
+  if (cur?.type === "statement") return null;
+  // saat cutaway: kinetic = teksnya sudah tampil besar → subtitle disembunyikan;
+  // footage/objek = pembicara tidak tampil → subtitle turun ke bawah (di atas zona caption TikTok)
+  const cw = cutaways.find((c) => t >= c.start && t < c.end);
+  if (cw?.kind === "kinetic") return null;
+  const top = cw ? SAFE.bottom - 150 : baseTop;
+  const pop = spring({ frame: frame - Math.round(g.s * fps), fps, config: { damping: 14, stiffness: 220 }, durationInFrames: 8 });
+
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
+      <div
+        style={{
+          position: "absolute",
+          top,
+          left: SAFE.left,
+          right: SAFE.right,
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap: "0 16px",
+          transform: `scale(${interpolate(pop, [0, 1], [0.82, 1])})`,
+          opacity: interpolate(pop, [0, 1], [0, 1]),
+          fontFamily: FONT,
+          fontWeight: 800,
+          fontSize: 54,
+          lineHeight: 1.15,
+          textAlign: "center",
+        }}
+      >
+        {g.words.map((w, i) => {
+          const active = t >= w.s && (i === g.words.length - 1 ? t < g.e : t < g.words[i + 1].s);
+          return (
+            <span
+              key={i}
+              style={{
+                color: active ? C.neon : C.white,
+                transform: `scale(${active ? 1.05 : 1})`,
+                display: "inline-block",
+                WebkitTextStroke: "8px rgba(0,0,0,0.9)",
+                paintOrder: "stroke fill",
+                textShadow: active ? `0 0 28px ${C.neonGlow}` : "0 6px 18px rgba(0,0,0,0.6)",
+              }}
+            >
+              {w.w}
+            </span>
+          );
+        })}
+      </div>
+    </AbsoluteFill>
+  );
+};

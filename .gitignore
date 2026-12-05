@@ -1,0 +1,19 @@
+node_modules/
+output/
+public/work/
+*.mp4
+*.mov
+*.mkv
+*.wav.tmp
+__pycache__/
+.venv/
+.env
+.claude/settings.local.json
+# musik milik sendiri tidak di-push (hak cipta); musik sintetis boleh
+public/music/*
+!public/music/synth_*.mp3
+!public/music/README.md
+models/
+referensi/
+input/footage/*
+!input/footage/README.md
