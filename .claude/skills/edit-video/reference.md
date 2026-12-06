@@ -85,7 +85,10 @@ penuh lain lalu kembali. Pembicara TIDAK harus selalu tampil.
   **hook di detik 0** (foto tokoh + teks hook sekaligus). Subtitle disembunyikan saat ada lines.
   → **Setiap kali kalimat menyebut berita/data/dokumen/tokoh dan ada footage-nya, cut ke situ.**
 - `kinetic`: tipografi layar penuh dari kata yang diucapkan (subtitle otomatis disembunyikan).
-  `lines[]` maks 4–5, tiap baris ≤ 16 karakter. `style`: `small` (pengantar), `big` (kata utama),
+  `lines[]` maks 4–5. **Batas huruf per baris (wajib, supaya tidak keluar frame):** `block` ≤ 9,
+  `big` ≤ 14, `script` ≤ 16, `small` ≤ 24 — lebih panjang → pecah jadi 2 baris (`check` memberi
+  peringatan `FRAME`). Ukuran huruf otomatis dibatasi lebar 620 px di tengah area aman, bingkai
+  sudut ikut merapat; jangan menaikkan ukuran font di `Cutaway.tsx` melebihi batas itu. `style`: `small` (pengantar), `big` (kata utama),
   `script` (huruf sambung miring — 1 kata aksen), `block` (KAPITAL kondensasi — kata paling keras,
   mis. angka/"PALSU"/"BAHAYA"). `color`: white/neon/red/amber — 1 warna aksen per kartu, merah
   untuk hal negatif. `at` = detik kata itu diucapkan (words.json) → baris muncul tepat saat

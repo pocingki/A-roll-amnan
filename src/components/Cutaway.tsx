@@ -112,7 +112,9 @@ const DarkStage: React.FC<{ cw: CW; glow: string }> = ({ cw, glow }) => {
 };
 
 // ---------- tipografi kinetik ----------
-const fitSize = (text: string, base: number, perChar: number) => Math.min(base, Math.floor(820 / Math.max(1, text.length * perChar)));
+// lebar maks teks: muat di dalam bingkai siku + area aman TikTok (kanan ada tombol like/komen)
+const TEXT_W = 620;
+const fitSize = (text: string, base: number, perChar: number) => Math.min(base, Math.floor(TEXT_W / Math.max(1, text.length * perChar)));
 
 const KLine: React.FC<{ l: KineticLine; appearF: number }> = ({ l, appearF }) => {
   const frame = useCurrentFrame();
@@ -135,7 +137,7 @@ const KLine: React.FC<{ l: KineticLine; appearF: number }> = ({ l, appearF }) =>
           ...common,
           fontFamily: FONT_SCRIPT,
           color: col,
-          fontSize: fitSize(l.text, 150, 0.42),
+          fontSize: fitSize(l.text, 120, 0.42),
           textShadow: glow,
           transform: `rotate(-6deg) scale(${interpolate(a, [0, 1], [1.4, 1])})`,
           margin: "-18px 0 -10px",
@@ -153,7 +155,7 @@ const KLine: React.FC<{ l: KineticLine; appearF: number }> = ({ l, appearF }) =>
           fontFamily: FONT_BLOCK,
           color: col,
           textTransform: "uppercase",
-          fontSize: fitSize(l.text, 260, 0.46),
+          fontSize: fitSize(l.text, 190, 0.52),
           textShadow: glow,
           letterSpacing: 2,
           transform: `scale(${interpolate(a, [0, 1], [1.6, 1])})`,
@@ -171,7 +173,7 @@ const KLine: React.FC<{ l: KineticLine; appearF: number }> = ({ l, appearF }) =>
         fontFamily: FONT,
         fontWeight: 800,
         color: col,
-        fontSize: big ? fitSize(l.text, 160, 0.58) : fitSize(l.text, 70, 0.55),
+        fontSize: big ? fitSize(l.text, 130, 0.58) : fitSize(l.text, 58, 0.55),
         textShadow: big ? `${SHADOW}, ${glow}` : SHADOW,
         letterSpacing: big ? -2 : 0,
         transform: `translateY(${interpolate(a, [0, 1], [40, 0])}px)`,
@@ -187,8 +189,8 @@ const Corners: React.FC<{ color: string }> = ({ color }) => {
   const { fps } = useVideoConfig();
   const a = spring({ frame: frame - 4, fps, config: { damping: 14 } });
   const s = interpolate(a, [0, 1], [1.25, 1]);
-  const arm = 90;
-  const b = `8px solid ${color}`;
+  const arm = 70;
+  const b = `7px solid ${color}`;
   const corner = (pos: React.CSSProperties, bt: boolean, bl: boolean): React.CSSProperties => ({
     position: "absolute",
     width: arm,
@@ -201,7 +203,7 @@ const Corners: React.FC<{ color: string }> = ({ color }) => {
     filter: `drop-shadow(0 0 14px ${color})`,
   });
   return (
-    <div style={{ position: "absolute", inset: -70, opacity: a, transform: `scale(${s})` }}>
+    <div style={{ position: "absolute", inset: "-50px -60px", opacity: a, transform: `scale(${s})` }}>
       <div style={corner({ left: 0, top: 0 }, true, true)} />
       <div style={corner({ right: 0, top: 0 }, true, false)} />
       <div style={corner({ left: 0, bottom: 0 }, false, true)} />
@@ -226,7 +228,7 @@ const Kinetic: React.FC<{ cw: CW }> = ({ cw }) => {
     <AbsoluteFill>
       <DarkStage cw={cw} glow={glow} />
       <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", transform: `scale(${drift})` }}>
-        <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", maxWidth: 900, marginTop: -60 }}>
+        <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", maxWidth: 760, marginTop: -60, marginRight: SAFE.right - SAFE.left }}>
           {cw.frame ? <Corners color={C.white} /> : null}
           {lines.map((l, i) => (
             <KLine key={i} l={l} appearF={appear[i]} />

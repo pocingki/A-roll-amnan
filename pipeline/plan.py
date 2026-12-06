@@ -10,6 +10,8 @@ MOTION_BG = {"spotlight", "neon", "particles"}
 CUTAWAY_KINDS = {"footage", "kinetic", "object"}
 TRANSITIONS = {"cut", "flash", "zoom", "whip", "glitch"}
 LINE_STYLES = {"big", "small", "script", "block"}
+# Batas huruf per baris supaya teks tetap besar & di dalam bingkai/area aman (lihat TEXT_W di Cutaway.tsx)
+LINE_MAX_CHARS = {"block": 9, "big": 14, "script": 16, "small": 24}
 BROLL_TYPES = {"stat", "checklist", "locations", "timeline", "warning", "compare", "statement", "icons", "phone", "photo"}
 
 
@@ -130,8 +132,10 @@ def validate(plan: dict, duration: float, icons: set[str]) -> list[str]:
             for ln in c["lines"]:
                 if ln.get("style", "big") not in LINE_STYLES:
                     raise PlanError(f"{w}: style '{ln.get('style')}' tidak dikenal. Pilihan: {sorted(LINE_STYLES)}")
-                if len(ln.get("text", "")) > 22:
-                    warn.append(f"{w}: baris '{ln['text']}' panjang → huruf mengecil; pecah jadi 2 baris")
+                lim = LINE_MAX_CHARS[ln.get("style", "big")]
+                if len(ln.get("text", "")) > lim:
+                    warn.append(f"FRAME: {w}: baris '{ln['text']}' ({len(ln['text'])} huruf) > {lim} untuk style "
+                                f"'{ln.get('style', 'big')}' → huruf mengecil/mepet frame; pecah jadi 2 baris")
             if len(c["lines"]) > 5:
                 warn.append(f"{w}: lebih dari 5 baris, terlalu padat")
         if c["kind"] == "object":

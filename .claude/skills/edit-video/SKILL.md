@@ -47,7 +47,7 @@ grafik), B-roll `photo` untuk tokoh yang dibahas, dan **`cutaways`** (potongan l
 berita/footage, tipografi kinetik, objek) dengan transisi — pembicara tidak harus selalu tampil.
 
 Cek: `python pipeline/run.py check --job <job>` — perbaiki sampai tanpa error dan tanpa
-peringatan `HOOK`/`RITME`/`RETENSI` (perintah ini juga menyiapkan file footage). Peringatan ikon
+peringatan `HOOK`/`RITME`/`RETENSI`/`FRAME` (perintah ini juga menyiapkan file footage). Peringatan ikon
 otomatis diganti; boleh dibiarkan atau ganti dengan nama yang lebih tepat.
 
 ## 4. Minta persetujuan user (WAJIB sebelum render)
