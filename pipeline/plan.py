@@ -124,9 +124,9 @@ def validate(plan: dict, duration: float, icons: set[str]) -> list[str]:
                 raise PlanError(f"{w}: transisi '{c[k]}' tidak dikenal. Pilihan: {sorted(TRANSITIONS)}")
         if c["kind"] == "footage" and not c.get("file"):
             raise PlanError(f"{w}: footage butuh 'file'")
-        if c["kind"] == "kinetic":
-            if not c.get("lines"):
-                raise PlanError(f"{w}: kinetic butuh 'lines'")
+        if c["kind"] == "kinetic" and not c.get("lines"):
+            raise PlanError(f"{w}: kinetic butuh 'lines'")
+        if c.get("lines"):
             for ln in c["lines"]:
                 if ln.get("style", "big") not in LINE_STYLES:
                     raise PlanError(f"{w}: style '{ln.get('style')}' tidak dikenal. Pilihan: {sorted(LINE_STYLES)}")
@@ -213,9 +213,14 @@ def hook_check(plan: dict, words: list[dict], duration: float) -> list[str]:
     changes = [t for t in t0 if t <= 3.0]
     if len(changes) < 2:
         warn.append(f"HOOK: hanya {len(changes)} perubahan visual di 3 detik pertama — butuh ≥2 (cut, baris kinetic, zoom tegas)")
-    hook_text = any(c["kind"] == "kinetic" and c["start"] < 3 for c in plan.get("cutaways", [])) or any(h["start"] < 3 for h in plan.get("headlines", []))
-    if not hook_text:
-        warn.append("HOOK: belum ada teks besar (kinetic/headline) di 3 detik pertama yang menyatakan konflik/pertanyaan/janji")
+    def first_text(c: dict) -> float:
+        ats = [ln.get("at", c["start"]) for ln in c.get("lines", [])]
+        return min(ats) if ats else 99.0
+    t_text = min([first_text(c) for c in plan.get("cutaways", [])] + [h["start"] for h in plan.get("headlines", [])] + [99.0])
+    if t_text > 3.0:
+        warn.append("HOOK: belum ada teks besar (kinetic/headline/lines di footage) di 3 detik pertama yang menyatakan konflik/pertanyaan/janji")
+    elif t_text > 1.0:
+        warn.append(f"HOOK: teks hook besar baru muncul di {t_text:.1f} dtk — usahakan ≤ 1 dtk (tambah 'lines' di cutaway pembuka)")
     if words and words[0]["s"] > 0.6:
         warn.append(f"HOOK: kata pertama baru terdengar di {words[0]['s']:.1f} dtk — ada jeda diam di awal (minta user potong video mentahnya)")
     if words:

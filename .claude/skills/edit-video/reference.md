@@ -81,6 +81,8 @@ penuh lain lalu kembali. Pembicara TIDAK harus selalu tampil.
 - `footage`: berita/screenshot (`fit: "contain"` → tampil utuh, latar buram, push-in ke `focus`
   [x,y] 0..1 = letak judul/kalimat penting; `zoom` skala akhir, default 1.35), atau video/foto
   suasana (`fit: "cover"`, default; `from` = detik mulai potongan video). `source` = kredit kecil.
+  `lines` (opsional, sama seperti kinetic) = teks besar di bagian bawah footage — dipakai untuk
+  **hook di detik 0** (foto tokoh + teks hook sekaligus). Subtitle disembunyikan saat ada lines.
   → **Setiap kali kalimat menyebut berita/data/dokumen/tokoh dan ada footage-nya, cut ke situ.**
 - `kinetic`: tipografi layar penuh dari kata yang diucapkan (subtitle otomatis disembunyikan).
   `lines[]` maks 4–5, tiap baris ≤ 16 karakter. `style`: `small` (pengantar), `big` (kata utama),

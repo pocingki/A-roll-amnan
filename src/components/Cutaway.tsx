@@ -309,6 +309,36 @@ const transitionStyle = (tr: Transition, p: number, seed: string): { style: Reac
   }
 };
 
+// Teks besar di atas foto/footage (hook): bagian bawah layar, di atas zona caption TikTok.
+const FootageText: React.FC<{ cw: CW }> = ({ cw }) => {
+  const { fps } = useVideoConfig();
+  const lines = cw.lines ?? [];
+  const len = (cw.end - cw.start) * fps;
+  const appear = lines.map((l, i) =>
+    l.at !== undefined ? Math.max(0, Math.round((l.at - cw.start) * fps)) : Math.round((i * len * 0.5) / Math.max(1, lines.length)),
+  );
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.85) 72%, rgba(0,0,0,0.6) 100%)" }} />
+      <div
+        style={{
+          position: "absolute",
+          left: SAFE.left,
+          right: SAFE.right,
+          bottom: 1920 - SAFE.bottom + 130,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+        }}
+      >
+        {lines.map((l, i) => (
+          <KLine key={i} l={l} appearF={appear[i]} />
+        ))}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 export const CutawayScene: React.FC<{ cw: CW }> = ({ cw }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -319,7 +349,17 @@ export const CutawayScene: React.FC<{ cw: CW }> = ({ cw }) => {
   const outTr = cw.out ?? "zoom";
   const a = transitionStyle(inTr, pin, `i${cw.start}`);
   const b = frame >= len - T_OUT ? transitionStyle(outTr, pout, `o${cw.start}`) : { style: {}, flash: 0 };
-  const body = cw.kind === "kinetic" ? <Kinetic cw={cw} /> : cw.kind === "object" ? <ObjectShot cw={cw} /> : <Footage cw={cw} />;
+  const body =
+    cw.kind === "kinetic" ? (
+      <Kinetic cw={cw} />
+    ) : cw.kind === "object" ? (
+      <ObjectShot cw={cw} />
+    ) : (
+      <>
+        <Footage cw={cw} />
+        {cw.lines?.length ? <FootageText cw={cw} /> : null}
+      </>
+    );
   const flash = Math.max(a.flash, b.flash);
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
