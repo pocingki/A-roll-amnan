@@ -64,16 +64,19 @@ const Footage: React.FC<{ cw: CW }> = ({ cw }) => {
           <Media cw={cw} fit="cover" />
         </AbsoluteFill>
       ) : null}
+      {/* bingkai dipotong (overflow hidden): zoom tidak pernah keluar ke area subtitle */}
       <div
         style={{
           position: "absolute",
           ...box,
-          transform: `scale(${z})`,
-          transformOrigin: `${fx * 100}% ${fy * 100}%`,
-          filter: contain ? "drop-shadow(0 30px 50px rgba(0,0,0,0.7))" : undefined,
+          overflow: "hidden",
+          borderRadius: contain ? 28 : 0,
+          boxShadow: contain ? "0 30px 60px rgba(0,0,0,0.7)" : undefined,
         }}
       >
-        <Media cw={cw} fit={contain ? "contain" : "cover"} />
+        <div style={{ width: "100%", height: "100%", transform: `scale(${z})`, transformOrigin: `${fx * 100}% ${fy * 100}%` }}>
+          <Media cw={cw} fit={contain ? "contain" : "cover"} />
+        </div>
       </div>
       {!contain ? <AbsoluteFill style={{ background: `rgba(0,0,0,${cw.dim ?? 0.15})` }} /> : null}
       {/* gradasi bawah: subtitle terbaca */}

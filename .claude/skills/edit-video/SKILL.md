@@ -39,12 +39,15 @@ Baca `public/work/<job>/transcript.txt` (kalimat + detik) dan `public/work/<job>
 (detik per kata, untuk timing presisi). Lalu baca **`reference.md`** di folder skill ini
 (skema plan + panduan gaya) dan tulis `public/work/<job>/plan.json`.
 
+**Mulai dari hook** (bagian "Hook & retensi" di reference.md): pilih kalimat/kata paling kuat
+di 3 detik pertama, buka dengan cutaway/headline di detik 0, ≥ 2 perubahan visual dalam 3 detik.
+
 Rencana juga memuat `backgrounds` (footage user per bagian sesuai isi kalimat, atau motion
 grafik), B-roll `photo` untuk tokoh yang dibahas, dan **`cutaways`** (potongan layar penuh:
 berita/footage, tipografi kinetik, objek) dengan transisi — pembicara tidak harus selalu tampil.
 
-Cek: `python pipeline/run.py check --job <job>` — perbaiki sampai tanpa error (perintah ini juga
-menyiapkan file footage). Peringatan ikon
+Cek: `python pipeline/run.py check --job <job>` — perbaiki sampai tanpa error dan tanpa
+peringatan `HOOK`/`RITME`/`RETENSI` (perintah ini juga menyiapkan file footage). Peringatan ikon
 otomatis diganti; boleh dibiarkan atau ganti dengan nama yang lebih tepat.
 
 ## 4. Minta persetujuan user (WAJIB sebelum render)

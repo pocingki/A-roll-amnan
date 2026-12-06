@@ -149,9 +149,45 @@ dulu!). Yang sering dipakai: `Trash`, `Recycle`, `Leaf`, `Zap`, `Factory`, `Truc
 `Users`, `Lightbulb`, `Target`, `Rocket`, `Clock`, `Smartphone`, `MessageCircle`, `CircleCheck`,
 `CircleX`, `TriangleExclamationPoint`, `CloudFog`, `Flame`, `Droplets`, `House`, `GraduationCap`.
 
+## Hook & retensi (WAJIB — susun hook PALING DULU sebelum bagian lain)
+
+Penonton memutuskan scroll atau tidak dalam ±1–3 detik. `check` memberi peringatan `HOOK`,
+`RITME`, `RETENSI` — perbaiki semuanya (atau jelaskan ke user kenapa dibiarkan).
+
+**A. Detik 0 – 3: hentikan jempol**
+1. **Frame pertama sudah "terjadi sesuatu"** — cutaway (foto/berita/kinetic) atau headline di
+   detik 0 dengan `in: "cut"` (tanpa fade). Jangan buka dengan wajah polos. Dentuman otomatis.
+2. **Teks hook besar** di layar dalam 1 detik pertama: ≤ 6 kata, berisi salah satu:
+   - **konflik/taruhan**: "rencana PEMBUNUHAN terhadap presiden"
+   - **pertanyaan yang bikin penasaran**: "Benar ada makar?"
+   - **angka mengejutkan**: "30.000 TON sampah / hari"
+   - **janji manfaat**: "3 cara ... dalam 1 menit"
+   - **kontra-intuitif**: "Tersangka ≠ bersalah"
+   Ambil dari kata yang memang diucapkan (pakai `at` = detik katanya).
+3. **≥ 2 perubahan visual dalam 3 detik** (pattern interrupt): mis. foto tokoh 0–1.5 →
+   kinetic 1.5–3 → kembali ke wajah + zoom tegas. Satu visual statis 3 detik = lemah.
+4. **Bukti cepat**: kalau ada footage/berita yang mendukung klaim hook, tampilkan ≤ 10 detik
+   pertama (kredibilitas = alasan bertahan).
+5. **Open loop**: hook memunculkan pertanyaan yang jawabannya baru datang belakangan
+   ("tapi ada satu hal yang harus kita bedakan..."). Jangan habiskan jawaban di 3 detik pertama.
+6. Jangan: intro logo, sapaan ("halo guys", "di video ini"), jeda diam, judul pelan fade-in.
+   Kalau video mentah dibuka sapaan/diam (peringatan `HOOK`), **beri tahu user** dan sarankan
+   rekam ulang/potong awalnya — sistem belum memotong video otomatis.
+
+**B. Sepanjang video: jangan beri alasan pergi**
+7. **Perubahan visual tiap ≤ 4 detik** (maks 5 — `RITME`): cutaway, B-roll, headline, item
+   muncul, ganti latar, atau emphasis zoom.
+8. **Re-hook tiap 8–15 detik**: kalimat "tapi...", "masalahnya...", "yang lebih parah..." →
+   headline/kinetic + SFX. Wajib ada satu di tengah video (35–65% durasi — `RETENSI`).
+9. **Pertanyaan bernomor** (1—2—3) membuat penonton menunggu poin berikutnya.
+10. **Penutup**: pertanyaan ke penonton (memancing komentar) + CTA singkat; boleh kinetic yang
+    mengulang kata kunci hook (loop ke awal).
+
+Di tabel persetujuan (langkah 4 SKILL), tulis baris hook secara rinci (detik 0–3 per elemen).
+
 ## Panduan gaya (ikuti kecuali user minta lain)
 
-1. **Detik 0–3 = hook.** Wajah + headline pertanyaan/janji. Jangan buka dengan B-roll.
+1. **Detik 0–3 = hook** — ikuti bagian "Hook & retensi" di atas.
 2. **B-roll 35–55% durasi**, tiap B-roll 3–9 detik, mulai tepat di awal kalimat/frasa yang
    dibahas (≈0.1 dtk sebelum kata pertama). Beri jeda A-roll ≥ 2 detik di antara B-roll, kecuali
    dua B-roll memang satu rangkaian (boleh menyambung langsung).

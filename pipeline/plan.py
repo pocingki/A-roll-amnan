@@ -180,6 +180,60 @@ def auto_zooms(sentences: list[dict], broll: list[dict], emphasis: list[dict]) -
     return [z for z in zooms if z["end"] - z["start"] > 0.2]
 
 
+def _visual_events(plan: dict) -> list[tuple[float, str]]:
+    """Semua momen layar berubah (untuk cek hook & ritme)."""
+    ev: list[tuple[float, str]] = []
+    for c in plan.get("cutaways", []):
+        ev += [(c["start"], f"cutaway {c['kind']}"), (c["end"], "kembali ke pembicara")]
+        for ln in c.get("lines", [])[1:]:
+            if ln.get("at") is not None:
+                ev.append((ln["at"], "baris kinetic"))
+    for b in plan.get("broll", []):
+        ev += [(b["start"], f"B-roll {b['type']}"), (b["end"], "B-roll selesai")]
+        ev += [(t, "item muncul") for t in b.get("times", []) or []]
+    for h in plan.get("headlines", []):
+        ev.append((h["start"], "headline"))
+    for z in plan.get("emphasis", []):
+        ev.append((z["start"], "zoom tegas"))
+    for bg in plan.get("backgrounds", []):
+        ev.append((bg["start"], "ganti latar"))
+    if plan.get("cta"):
+        ev.append((plan["cta"]["start"], "CTA"))
+    return sorted(ev)
+
+
+def hook_check(plan: dict, words: list[dict], duration: float) -> list[str]:
+    """Aturan hook & retensi (lihat reference.md → 'Hook & retensi')."""
+    warn: list[str] = []
+    ev = _visual_events(plan)
+    t0 = [t for t, _ in ev if t > 0.01]
+    first_visual = min([c["start"] for c in plan.get("cutaways", [])] + [h["start"] for h in plan.get("headlines", [])] + [99])
+    if first_visual > 0.3:
+        warn.append(f"HOOK: frame pertama masih wajah polos — buka dengan cutaway/headline di detik 0 (sekarang {'belum ada' if first_visual > 90 else f'{first_visual:.1f} dtk'})")
+    changes = [t for t in t0 if t <= 3.0]
+    if len(changes) < 2:
+        warn.append(f"HOOK: hanya {len(changes)} perubahan visual di 3 detik pertama — butuh ≥2 (cut, baris kinetic, zoom tegas)")
+    hook_text = any(c["kind"] == "kinetic" and c["start"] < 3 for c in plan.get("cutaways", [])) or any(h["start"] < 3 for h in plan.get("headlines", []))
+    if not hook_text:
+        warn.append("HOOK: belum ada teks besar (kinetic/headline) di 3 detik pertama yang menyatakan konflik/pertanyaan/janji")
+    if words and words[0]["s"] > 0.6:
+        warn.append(f"HOOK: kata pertama baru terdengar di {words[0]['s']:.1f} dtk — ada jeda diam di awal (minta user potong video mentahnya)")
+    if words:
+        opener = " ".join(w["w"].lower().strip(",.!?") for w in words[:3])
+        if any(g in opener for g in ("halo", "hai", "assalamualaikum", "selamat pagi", "selamat datang", "oke guys", "di video ini")):
+            warn.append(f"HOOK: dibuka dengan sapaan ('{opener}…') — sarankan user mulai langsung dari kalimat paling menarik")
+    # ritme: tidak boleh > 5 detik tanpa perubahan visual
+    pts = [0.0] + [t for t in t0 if t < duration] + [duration]
+    for a, b in zip(pts, pts[1:]):
+        if b - a > 5.0:
+            warn.append(f"RITME: {a:.1f}–{b:.1f} dtk ({b - a:.1f} dtk) tanpa perubahan visual — tambah emphasis/B-roll/cutaway")
+    # re-hook di tengah: ada cutaway/headline di 40–60% durasi
+    mid = [x for x in plan.get("cutaways", []) + plan.get("headlines", []) if 0.35 * duration <= x["start"] <= 0.65 * duration]
+    if not mid:
+        warn.append("RETENSI: belum ada re-hook (cutaway/headline) di tengah video (35–65% durasi)")
+    return warn
+
+
 def sfx_cues(plan: dict, has_number_riser: bool = True) -> list[dict]:
     cues: list[dict] = []
 
@@ -223,6 +277,9 @@ def sfx_cues(plan: dict, has_number_riser: bool = True) -> list[dict]:
             for i in range(len(b["stages"])):
                 add("pop", s + (i * 5) / FPS + 0.1, 0.25)
 
+    # hook: dentuman di frame pertama bila video dibuka dengan grafik
+    if any(x["start"] < 0.3 for x in plan.get("cutaways", []) + plan.get("headlines", [])):
+        add("impact", 0.0, 0.45)
     tr_sfx = {"flash": [("impact", 0.0, 0.32), ("whoosh", -0.1, 0.35)], "zoom": [("whoosh", -0.12, 0.45)],
               "whip": [("whoosh", -0.08, 0.5)], "glitch": [("glitch", 0.0, 0.35)], "cut": [("pop", 0.0, 0.3)]}
     for c in plan.get("cutaways", []):
@@ -282,6 +339,7 @@ def build_props(root: Path, job: str) -> tuple[dict, list[str]]:
     import stock
 
     warnings = validate(plan, duration, lucide_icons(root))
+    warnings += hook_check(plan, words, duration)
     bgs = sorted(plan.get("backgrounds", []), key=lambda b: b["start"])
     for i, b in enumerate(bgs):
         if not (0 <= b["start"] < b["end"]):
