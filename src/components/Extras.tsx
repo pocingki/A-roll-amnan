@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Cta as CtaT } from "../types";
-import { C, FONT, SAFE } from "../theme";
+import { C, FONT, SAFE, txt } from "../theme";
 import { Icon } from "./Icon";
 
 // Ajakan aksi di sisi kiri (mis. "Simpan video ini"). Dipasang di dalam <Sequence>.
@@ -35,7 +35,7 @@ export const Cta: React.FC<{ cta: CtaT }> = ({ cta }) => {
           <Icon name={cta.icon ?? "Bookmark"} size={64} color={C.neon} />
         </div>
         <div>
-          <div style={{ color: C.neon, fontSize: 50, fontWeight: 800 }}>{cta.text}</div>
+          <div style={{ color: txt(C.neon), fontSize: 50, fontWeight: 800 }}>{cta.text}</div>
           {cta.sub ? <div style={{ color: C.muted, fontSize: 30, fontWeight: 700 }}>{cta.sub}</div> : null}
         </div>
       </div>

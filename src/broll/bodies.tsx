@@ -1,7 +1,7 @@
 import React from "react";
 import { Easing, Img, OffthreadVideo, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Broll } from "../types";
-import { C, toneColor } from "../theme";
+import { C, toneColor, txt } from "../theme";
 import { Icon } from "../components/Icon";
 
 type Of<T extends Broll["type"]> = Extract<Broll, { type: T }>;
@@ -49,7 +49,7 @@ const Stat: React.FC<{ b: Of<"stat"> }> = ({ b }) => {
           <Icon name={b.icon ?? "TrendingUp"} size={96} color="#111" />
         </div>
       </div>
-      <div style={{ color: C.neon, fontSize: shown.length > 7 ? 150 : 180, fontWeight: 800, lineHeight: 1, textShadow: `0 0 40px ${C.neonGlow}`, whiteSpace: "nowrap" }}>
+      <div style={{ color: txt(C.neon), fontSize: shown.length > 7 ? 150 : 180, fontWeight: 800, lineHeight: 1, textShadow: `0 0 40px ${C.neonGlow}`, whiteSpace: "nowrap" }}>
         {b.prefix ?? ""}
         {shown}
         <span style={{ fontSize: "0.5em" }}>{b.suffix ?? ""}</span>
@@ -74,7 +74,7 @@ const Checklist: React.FC<{ b: Of<"checklist"> }> = ({ b }) => {
           <div key={i} style={{ ...card, display: "flex", alignItems: "center", gap: 28, padding: "26px 34px", opacity: a, transform: `translateX(${interpolate(a, [0, 1], [300, 0])}px)` }}>
             <div style={{ width: 100, height: 100, flexShrink: 0, borderRadius: 24, background: col, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: `0 0 30px ${col}`, transform: `scale(${interpolate(a, [0, 1], [0.3, 1])})` }}>
               {mode === "number" ? (
-                <span style={{ fontSize: 50, fontWeight: 800, color: "#111" }}>{i + 1}</span>
+                <span style={{ fontSize: 50, fontWeight: 800, color: C.onAccent }}>{i + 1}</span>
               ) : (
                 <Icon name={mode === "cross" ? "X" : "Check"} size={58} color="#111" strokeWidth={3.5} />
               )}
@@ -102,7 +102,7 @@ const Locations: React.FC<{ b: Of<"locations"> }> = ({ b }) => {
             </div>
             <div style={{ flex: 1, color: C.white, fontSize: 52, fontWeight: 800 }}>{it.name}</div>
             {it.status ? (
-              <div style={{ padding: "12px 24px", borderRadius: 999, border: `3px solid ${col}`, color: col, fontSize: 32, fontWeight: 800, whiteSpace: "nowrap" }}>
+              <div style={{ padding: "12px 24px", borderRadius: 999, border: `3px solid ${col}`, color: txt(col), fontSize: 32, fontWeight: 800, whiteSpace: "nowrap" }}>
                 {it.status}
               </div>
             ) : null}
@@ -133,7 +133,7 @@ const Timeline: React.FC<{ b: Of<"timeline"> }> = ({ b }) => {
             <div style={{ width: 112, height: 112, borderRadius: 56, background: on ? C.neon : C.bg, border: `6px solid ${col}`, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: on ? `0 0 ${30 + 30 * pulse}px ${C.neon}` : "none" }}>
               {done ? <Icon name="Check" size={56} color={C.neon} strokeWidth={3.5} /> : <span style={{ fontSize: 46, fontWeight: 800, color: on ? "#111" : col }}>{i + 1}</span>}
             </div>
-            <div style={{ color: on ? C.neon : done ? C.white : C.muted, fontSize: on ? 60 : 48, fontWeight: 800 }}>
+            <div style={{ color: on ? txt(C.neon) : done ? C.white : C.muted, fontSize: on ? 60 : 48, fontWeight: 800 }}>
               {s}
               {on && b.caption ? <div style={{ color: C.white, fontSize: 34, fontWeight: 700, marginTop: 4 }}>{b.caption}</div> : null}
             </div>
@@ -189,7 +189,7 @@ const Compare: React.FC<{ b: Of<"compare"> }> = ({ b }) => {
             <div style={{ width: 120, height: 120, borderRadius: 60, background: c, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: `0 0 40px ${c}` }}>
               <Icon name={good ? "Check" : "X"} size={76} color="#111" strokeWidth={3.5} />
             </div>
-            <div style={{ color: c, fontSize: 50, fontWeight: 800, textAlign: "center", lineHeight: 1.1 }}>{d.title}</div>
+            <div style={{ color: txt(c), fontSize: 50, fontWeight: 800, textAlign: "center", lineHeight: 1.1 }}>{d.title}</div>
             {(d.items ?? []).map((it, j) => (
               <div key={j} style={{ color: C.white, fontSize: 36, fontWeight: 700, textAlign: "center" }}>
                 {it}
@@ -222,7 +222,7 @@ const Statement: React.FC<{ b: Of<"statement"> }> = ({ b }) => {
             key={i}
             style={{
               display: "inline-block",
-              color: isHl ? C.neon : C.white,
+              color: isHl ? txt(C.neon) : C.white,
               fontSize: words.length > 10 ? 80 : 100,
               fontWeight: 800,
               lineHeight: 1.12,
@@ -267,7 +267,7 @@ const Phone: React.FC<{ b: Of<"phone"> }> = ({ b }) => {
   const tilt = interpolate(a, [0, 1], [25, -8]) + Math.sin(frame / 30) * 2;
   return (
     <div style={{ perspective: 1800, display: "flex", flexDirection: "column", alignItems: "center", gap: 24 }}>
-      <div style={{ width: 500, height: 1000, borderRadius: 70, padding: 18, background: "linear-gradient(145deg,#2a2d2c,#0b0c0c)", border: "3px solid #3a3e3c", boxShadow: `0 40px 80px rgba(0,0,0,0.6), 0 0 60px rgba(139,212,0,0.25)`, transform: `rotateY(${tilt}deg) rotateX(6deg) scale(${interpolate(a, [0, 1], [0.8, 0.98])})` }}>
+      <div style={{ width: 500, height: 1000, borderRadius: 70, padding: 18, background: "linear-gradient(145deg,#2a2d2c,#0b0c0c)", border: "3px solid #3a3e3c", boxShadow: `0 40px 80px rgba(0,0,0,0.6), 0 0 60px rgba(${C.deepRgb},0.25)`, transform: `rotateY(${tilt}deg) rotateX(6deg) scale(${interpolate(a, [0, 1], [0.8, 0.98])})` }}>
         <div style={{ width: "100%", height: "100%", borderRadius: 54, overflow: "hidden", background: "#000" }}>
           {isVideo ? (
             <OffthreadVideo src={staticFile(b.src)} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
@@ -276,7 +276,7 @@ const Phone: React.FC<{ b: Of<"phone"> }> = ({ b }) => {
           )}
         </div>
       </div>
-      {b.caption ? <div style={{ color: C.neon, fontSize: 44, fontWeight: 800 }}>{b.caption}</div> : null}
+      {b.caption ? <div style={{ color: txt(C.neon), fontSize: 44, fontWeight: 800 }}>{b.caption}</div> : null}
     </div>
   );
 };
@@ -315,7 +315,7 @@ const Photo: React.FC<{ b: Of<"photo"> }> = ({ b }) => {
             padding: "14px 36px",
             borderRadius: 999,
             background: C.neon,
-            color: "#111",
+            color: C.onAccent,
             fontSize: 48,
             fontWeight: 800,
             boxShadow: `0 0 30px ${C.neonGlow}`,

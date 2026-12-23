@@ -10,11 +10,11 @@ const designHeight = (b: Broll): number => {
     case "stat":
       return 640;
     case "checklist":
-      return b.items.length * 152;
+      return b.items.length * 175 + 40;
     case "locations":
       return b.items.length * 150;
     case "icons":
-      return Math.ceil(b.items.length / (b.items.length === 4 ? 2 : 3)) * 360;
+      return Math.ceil(b.items.length / (b.items.length === 4 ? 2 : 3)) * 400;
     case "timeline":
       return b.stages.length * 150;
     case "warning":
@@ -31,7 +31,7 @@ const designHeight = (b: Broll): number => {
 };
 
 // Motion grafik di area ATAS layar (di atas kepala). Badan tetap terlihat di bawah.
-export const BrollScene: React.FC<{ b: Broll; areaBottom: number }> = ({ b, areaBottom }) => {
+export const BrollScene: React.FC<{ b: Broll; areaBottom: number; topOffset?: number; centered?: boolean }> = ({ b, areaBottom, topOffset = 0, centered = false }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const dur = Math.round((b.end - b.start) * fps);
@@ -39,11 +39,36 @@ export const BrollScene: React.FC<{ b: Broll; areaBottom: number }> = ({ b, area
   const exit = interpolate(frame, [dur - 7, dur], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.in(Easing.cubic) });
   const head = spring({ frame: frame - 4, fps, config: { damping: 14 } });
 
-  const headingTop = SAFE.top;
-  const bodyTop = b.heading ? SAFE.top + (b.heading.length > 26 ? 150 : 100) : SAFE.top;
+  const top0 = SAFE.top + topOffset; // turun bila ada pill rubrik di atas
+  const headingTop = top0;
+  const bodyTop = b.heading ? top0 + (b.heading.length > 26 ? 150 : 100) : top0;
   const avail = Math.max(300, areaBottom - bodyTop);
   // muat tinggi area DAN lebar zona aman (desain grafik selebar ±960 px)
   const fit = Math.min(1, avail / designHeight(b), (1080 - SAFE.left - SAFE.right) / 960);
+
+  if (centered) {
+    // mode VO: judul + grafik sebagai satu blok di TENGAH layar (simetris terhadap y=960)
+    const headH = b.heading ? (b.heading.length > 26 ? 150 : 100) : 0;
+    const maxH = 2 * (areaBottom - 960);
+    const f = Math.min(1, (maxH - headH) / designHeight(b), (1080 - 2 * SAFE.right) / 960);
+    return (
+      <AbsoluteFill style={{ fontFamily: FONT, opacity: Math.min(enter, exit), pointerEvents: "none" }}>
+        <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 50%, rgba(3,6,5,0.88) 0%, rgba(3,6,5,0.75) 55%, rgba(3,6,5,0.45) 100%)" }} />
+        <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", textShadow: SHADOW, transform: `translateY(${interpolate(enter, [0, 1], [80, 0])}px)` }}>
+          {b.heading ? (
+            <div style={{ height: headH, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: `0 ${SAFE.right}px`, color: C.white, fontSize: b.heading.length > 26 ? 52 : 60, fontWeight: 800, lineHeight: 1.1, opacity: head }}>
+              {b.heading}
+            </div>
+          ) : null}
+          <div style={{ height: designHeight(b) * f, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ transform: `scale(${f * interpolate(exit, [0, 1], [1.06, 1])})` }}>
+              <BrollBody b={b} />
+            </div>
+          </div>
+        </AbsoluteFill>
+      </AbsoluteFill>
+    );
+  }
 
   return (
     <AbsoluteFill style={{ fontFamily: FONT, opacity: Math.min(enter, exit), pointerEvents: "none" }}>

@@ -17,3 +17,5 @@ models/
 referensi/
 input/footage/*
 !input/footage/README.md
+input/vo/*
+!input/vo/README.md

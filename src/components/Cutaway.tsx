@@ -1,7 +1,7 @@
 import React from "react";
-import { AbsoluteFill, Img, Loop, OffthreadVideo, interpolate, random, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, Img, Loop, OffthreadVideo, interpolate, random, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Cutaway as CW, KineticLine, Transition } from "../types";
-import { C, FONT, FONT_BLOCK, FONT_SCRIPT, SAFE, SHADOW, toneColor } from "../theme";
+import { C, FONT, FONT_BLOCK, FONT_SCRIPT, SAFE, SHADOW, toneColor, txt } from "../theme";
 import { MotionBg } from "./Backgrounds";
 import { Icon } from "./Icon";
 
@@ -37,14 +37,14 @@ const Footage: React.FC<{ cw: CW }> = ({ cw }) => {
   const ease = 1 - Math.pow(1 - p, 2);
   const z = 1 + (zEnd - 1) * ease;
   const box = contain
-    ? { top: SAFE.top - 30, left: 40, right: 40, height: SAFE.bottom - 230 - (SAFE.top - 30) } // berhenti di atas subtitle
+    ? { top: 960 - 360, left: 40, right: 40, height: 720 } // berpusat di tengah layar
     : { top: 0, left: 0, right: 0, height: 1920 };
   const src = cw.source ? (
     <div
       style={{
         position: "absolute",
         left: SAFE.left,
-        top: SAFE.top - 60,
+        top: contain ? 960 - 360 - 52 : SAFE.bottom - 222, // kredit di atas gambar (bawah gambar = subtitle)
         padding: "6px 16px",
         borderRadius: 10,
         background: "rgba(0,0,0,0.6)",
@@ -74,8 +74,9 @@ const Footage: React.FC<{ cw: CW }> = ({ cw }) => {
           boxShadow: contain ? "0 30px 60px rgba(0,0,0,0.7)" : undefined,
         }}
       >
-        <div style={{ width: "100%", height: "100%", transform: `scale(${z})`, transformOrigin: `${fx * 100}% ${fy * 100}%` }}>
+        <div style={{ position: "relative", width: "100%", height: "100%", transform: `scale(${z})`, transformOrigin: `${fx * 100}% ${fy * 100}%` }}>
           <Media cw={cw} fit={contain ? "contain" : "cover"} />
+          <Marks cw={cw} boxW={1080 - box.left - box.right} boxH={box.height} contain={contain} />
         </div>
       </div>
       {!contain ? <AbsoluteFill style={{ background: `rgba(0,0,0,${cw.dim ?? 0.15})` }} /> : null}
@@ -83,6 +84,47 @@ const Footage: React.FC<{ cw: CW }> = ({ cw }) => {
       <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.6) 80%)" }} />
       {src}
     </AbsoluteFill>
+  );
+};
+
+// ---------- stabilo: sapuan highlighter di kalimat berita yang relevan ----------
+const Marks: React.FC<{ cw: CW; boxW: number; boxH: number; contain: boolean }> = ({ cw, boxW, boxH, contain }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  if (!cw.marks?.length || !cw.mw || !cw.mh) return null;
+  // posisi gambar di dalam kotak (object-fit contain / cover, berpusat)
+  const sc = contain ? Math.min(boxW / cw.mw, boxH / cw.mh) : Math.max(boxW / cw.mw, boxH / cw.mh);
+  const iw = cw.mw * sc;
+  const ih = cw.mh * sc;
+  const ox = (boxW - iw) / 2;
+  const oy = (boxH - ih) / 2;
+  return (
+    <>
+      {cw.marks.map((m, i) => {
+        const startF = m.at !== undefined ? Math.round((m.at - cw.start) * fps) : Math.round(0.6 * fps + i * 0.35 * fps);
+        const p = interpolate(frame, [startF, startF + 10], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+        if (p <= 0) return null;
+        const [x, y, w, h] = m.box;
+        const pad = h * ih * 0.12;
+        return (
+          <div
+            key={i}
+            style={{
+              position: "absolute",
+              left: ox + x * iw - pad,
+              top: oy + y * ih - pad * 0.5,
+              width: (w * iw + pad * 2) * p,
+              height: h * ih + pad,
+              background: C.neon,
+              opacity: cw.page === "dark" ? 0.9 : 0.55,
+              mixBlendMode: cw.page === "dark" ? "screen" : "multiply",
+              borderRadius: 4,
+              transform: "skewX(-6deg)",
+            }}
+          />
+        );
+      })}
+    </>
   );
 };
 
@@ -136,14 +178,49 @@ const KLine: React.FC<{ l: KineticLine; appearF: number }> = ({ l, appearF }) =>
         style={{
           ...common,
           fontFamily: FONT_SCRIPT,
-          color: col,
+          color: txt(col),
           fontSize: fitSize(l.text, 120, 0.42),
           textShadow: glow,
-          transform: `rotate(-6deg) scale(${interpolate(a, [0, 1], [1.4, 1])})`,
+          transform: `scale(${interpolate(a, [0, 1], [1.4, 1])})`,
           margin: "-18px 0 -10px",
         }}
       >
         {l.text}
+      </div>
+    );
+  }
+  if (st === "highlight") {
+    const hcol = l.color && l.color !== "white" ? col : C.neon; // blok default = warna aksen
+    // teks gelap di atas blok warna (seperti stabilo); blok tersapu dari kiri
+    const wipe = interpolate(frame - appearF, [0, 7], [0, 100], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+    return (
+      <div
+        style={{
+          ...common,
+          filter: undefined,
+          opacity: 1,
+          position: "relative",
+          margin: "10px 0 6px",
+          padding: "6px 26px 12px",
+          fontFamily: FONT,
+          fontWeight: 800,
+          fontSize: fitSize(l.text, 104, 0.62),
+          letterSpacing: -1,
+          color: C.onAccent,
+          transform: `scale(${interpolate(a, [0, 1], [1.15, 1])})`,
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: hcol,
+            borderRadius: 10,
+            boxShadow: `0 0 40px ${hcol}66`,
+            clipPath: `inset(0 ${100 - wipe}% 0 0)`,
+          }}
+        />
+        <span style={{ position: "relative", opacity: interpolate(wipe, [40, 100], [0, 1], { extrapolateLeft: "clamp" }) }}>{l.text}</span>
       </div>
     );
   }
@@ -153,7 +230,7 @@ const KLine: React.FC<{ l: KineticLine; appearF: number }> = ({ l, appearF }) =>
         style={{
           ...common,
           fontFamily: FONT_BLOCK,
-          color: col,
+          color: txt(col),
           textTransform: "uppercase",
           fontSize: fitSize(l.text, 190, 0.52),
           textShadow: glow,
@@ -172,7 +249,7 @@ const KLine: React.FC<{ l: KineticLine; appearF: number }> = ({ l, appearF }) =>
         ...common,
         fontFamily: FONT,
         fontWeight: 800,
-        color: col,
+        color: txt(col),
         fontSize: big ? fitSize(l.text, 130, 0.58) : fitSize(l.text, 58, 0.55),
         textShadow: big ? `${SHADOW}, ${glow}` : SHADOW,
         letterSpacing: big ? -2 : 0,
@@ -222,13 +299,13 @@ const Kinetic: React.FC<{ cw: CW }> = ({ cw }) => {
     l.at !== undefined ? Math.max(0, Math.round((l.at - cw.start) * fps)) : Math.round(4 + (i * len * 0.6) / Math.max(1, n)),
   );
   const accent = lines.find((l) => l.color && l.color !== "white")?.color;
-  const glow = accent === "red" ? "rgba(255,40,40,0.55)" : accent === "amber" ? "rgba(255,170,30,0.5)" : "rgba(160,230,20,0.45)";
+  const glow = accent === "red" ? "rgba(255,40,40,0.55)" : accent === "amber" ? "rgba(255,170,30,0.5)" : C.glowSoft;
   const drift = interpolate(frame, [0, len], [1, 1.07]);
   return (
     <AbsoluteFill>
       <DarkStage cw={cw} glow={glow} />
       <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", transform: `scale(${drift})` }}>
-        <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", maxWidth: 760, marginTop: -60, marginRight: SAFE.right - SAFE.left }}>
+        <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", maxWidth: 760 }}>
           {cw.frame ? <Corners color={C.white} /> : null}
           {lines.map((l, i) => (
             <KLine key={i} l={l} appearF={appear[i]} />
@@ -248,14 +325,14 @@ const ObjectShot: React.FC<{ cw: CW }> = ({ cw }) => {
   const spin = interpolate(a, [0, 1], [-540, 0]);
   const float = Math.sin(frame / 14) * 14;
   const lab = spring({ frame: frame - 10, fps, config: { damping: 13 } });
-  const glow = cw.tone === "red" ? "rgba(255,40,40,0.55)" : cw.tone === "amber" ? "rgba(255,170,30,0.5)" : "rgba(160,230,20,0.45)";
+  const glow = cw.tone === "red" ? "rgba(255,40,40,0.55)" : cw.tone === "amber" ? "rgba(255,170,30,0.5)" : C.glowSoft;
   return (
     <AbsoluteFill>
       <DarkStage cw={cw} glow={glow} />
       <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", perspective: 1200 }}>
         <div
           style={{
-            transform: `translateY(${float - 80}px) rotateY(${spin}deg) scale(${interpolate(a, [0, 1], [0.3, 1])})`,
+            transform: `translateY(${float}px) rotateY(${spin}deg) scale(${interpolate(a, [0, 1], [0.3, 1])})`,
             filter: `drop-shadow(0 0 40px ${col}) drop-shadow(0 30px 30px rgba(0,0,0,0.7))`,
           }}
         >
@@ -271,7 +348,7 @@ const ObjectShot: React.FC<{ cw: CW }> = ({ cw }) => {
               color: C.white,
               textShadow: SHADOW,
               opacity: lab,
-              transform: `translateY(${interpolate(lab, [0, 1], [30, -60])}px)`,
+              transform: `translateY(${interpolate(lab, [0, 1], [30, 0])}px)`,
             }}
           >
             <span style={{ color: col }}>[</span> {cw.label} <span style={{ color: col }}>]</span>
@@ -321,21 +398,228 @@ const FootageText: React.FC<{ cw: CW }> = ({ cw }) => {
   );
   return (
     <AbsoluteFill>
-      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.85) 72%, rgba(0,0,0,0.6) 100%)" }} />
+      <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.35) 60%, rgba(0,0,0,0.2) 100%)" }} />
       <div
         style={{
           position: "absolute",
-          left: SAFE.left,
-          right: SAFE.right,
-          bottom: 1920 - SAFE.bottom + 130,
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
+          justifyContent: "center",
+          textAlign: "center",
         }}
       >
         {lines.map((l, i) => (
           <KLine key={i} l={l} appearF={appear[i]} />
         ))}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+
+// ---------- kutipan: foto tokoh + isi omongan di sampingnya ----------
+// Foto di satu sisi (default kanan, di bawah tombol TikTok tidak masalah), teks di sisi lain.
+// Blok teks berpusat vertikal di tengah layar (y=960).
+const Q_TOP = 380;
+const Q_BOTTOM = 1500;
+const Q_TEXT_W = 390;
+const quoteSize = (chars: number) => {
+  for (const s of [72, 66, 60, 56, 52, 48, 44, 40]) {
+    const perLine = Math.floor(Q_TEXT_W / (s * 0.62));
+    const lines = Math.ceil(chars / Math.max(1, perLine)) + 1;
+    if (lines * s * 1.22 <= 560) return s;
+  }
+  return 40;
+};
+const Quote: React.FC<{ cw: CW }> = ({ cw }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const len = (cw.end - cw.start) * fps;
+  const right = (cw.side ?? "left") === "right";
+  const sp = (d: number, damping = 16) => spring({ frame: frame - d, fps, config: { damping, mass: 0.7 } });
+  const photoIn = sp(0, 18);
+  const bar = interpolate(frame, [4, 16], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+  const mark = sp(6, 12);
+  const nameIn = interpolate(frame, [10, 20], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+  const push = interpolate(frame, [0, len], [1.04, 1.12]);
+  // kata muncul berurutan, selesai di ~55% durasi
+  // *kata* atau *beberapa kata* = highlight
+  let inHl = false;
+  const tokens = (cw.quote ?? "").split(/\s+/).filter(Boolean).map((w) => {
+    const opens = w.startsWith("*");
+    if (opens) inHl = true;
+    const hl = inHl;
+    if (w.replace(/[.,!?;:]+$/, "").endsWith("*")) inHl = false;
+    return { hl, w: w.replace(/\*/g, "") };
+  });
+  const chars = tokens.reduce((a, t) => a + t.w.length + 1, 0);
+  const size = quoteSize(chars);
+  const t0 = 9;
+  const t1 = Math.max(t0 + 6, len * 0.55);
+  const photoW = 540;
+  const textLeft = right ? SAFE.left : 1080 - SAFE.right - Q_TEXT_W;
+  return (
+    <AbsoluteFill style={{ background: "#07090a" }}>
+      <AbsoluteFill style={{ filter: "blur(36px) brightness(0.3) saturate(0.7)", transform: "scale(1.25)" }}>
+        <Img src={staticFile(cw.src!)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      </AbsoluteFill>
+      <AbsoluteFill style={{ background: `radial-gradient(ellipse at ${right ? 25 : 75}% 50%, ${C.glowSoft} 0%, rgba(0,0,0,0) 60%)`, opacity: 0.5 }} />
+      {cw.cutoutSrc && cw.cw && cw.ch ? (
+        (() => {
+          // foto tanpa latar: panel merah di belakang, badan berdiri di atasnya
+          // tokoh tampil UTUH di dalam kolom foto (tidak terpotong tepi layar, tidak menutup teks)
+          const sc = Math.min((photoW - 30) / cw.cw, 1100 / cw.ch);
+          const w = cw.cw * sc;
+          const h = cw.ch * sc;
+          const cx0 = right ? 1080 - photoW / 2 : photoW / 2;
+          const left = cx0 - w / 2;
+          const bottomY = Math.min(Q_BOTTOM, 960 + h / 2 + 30); // sejajar tengah layar, seperti kutipannya
+          const panelTop = Math.max(Q_TOP, bottomY - h - 60);
+          return (
+            <>
+              <div
+                style={{
+                  position: "absolute",
+                  top: panelTop,
+                  height: bottomY - panelTop,
+                  width: Math.min(photoW - 40, w + 60),
+                  [right ? "right" : "left"]: (photoW - Math.min(photoW - 40, w + 60)) / 2,
+                  borderRadius: 36,
+                  background: `linear-gradient(160deg, ${C.neon} 0%, ${C.neonDeep} 100%)`,
+                  boxShadow: `0 0 80px ${C.neonGlow}`,
+                  opacity: photoIn,
+                  transform: `translateY(${interpolate(photoIn, [0, 1], [120, 0])}px)`,
+                }}
+              />
+              <Img
+                src={staticFile(cw.cutoutSrc)}
+                style={{
+                  position: "absolute",
+                  left,
+                  top: bottomY - h,
+                  width: w,
+                  height: h,
+                  opacity: photoIn,
+                  transformOrigin: "50% 100%",
+                  transform: `translateX(${interpolate(photoIn, [0, 1], [right ? 120 : -120, 0])}px) scale(${1 + (push - 1.04) * 0.5})`,
+                  filter: "drop-shadow(0 20px 40px rgba(0,0,0,0.6))",
+                  WebkitMaskImage: "linear-gradient(0deg, transparent 0%, #000 10%)",
+                  maskImage: "linear-gradient(0deg, transparent 0%, #000 10%)",
+                }}
+              />
+            </>
+          );
+        })()
+      ) : (
+        <>
+      <div
+        style={{
+          position: "absolute",
+          top: Q_TOP,
+          height: Q_BOTTOM - Q_TOP,
+          width: photoW,
+          [right ? "right" : "left"]: 0,
+          overflow: "hidden",
+          opacity: photoIn,
+          transform: `translateX(${interpolate(photoIn, [0, 1], [right ? 140 : -140, 0])}px)`,
+          borderRadius: right ? "36px 0 0 36px" : "0 36px 36px 0",
+          boxShadow: "0 30px 70px rgba(0,0,0,0.7)",
+        }}
+      >
+        <Img
+          src={staticFile(cw.src!)}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            objectPosition: cw.focus ? `${cw.focus[0] * 100}% ${cw.focus[1] * 100}%` : "50% 25%",
+            transform: `scale(${push})`,
+            transformOrigin: cw.focus ? `${cw.focus[0] * 100}% ${cw.focus[1] * 100}%` : "50% 30%",
+          }}
+        />
+        <AbsoluteFill
+          style={{ background: `linear-gradient(${right ? 90 : 270}deg, rgba(7,9,10,0.85) 0%, rgba(7,9,10,0) 35%), linear-gradient(0deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 30%)` }}
+        />
+      </div>
+        </>
+      )}
+      {/* garis aksen di tepi dalam foto */}
+      {cw.cutoutSrc ? null : <div
+        style={{
+          position: "absolute",
+          [right ? "right" : "left"]: photoW - 4,
+          top: 960 - ((Q_BOTTOM - Q_TOP) / 2) * bar,
+          height: (Q_BOTTOM - Q_TOP) * bar,
+          width: 10,
+          borderRadius: 5,
+          background: C.neon,
+          boxShadow: `0 0 24px ${C.neonGlow}`,
+        }}
+      />}
+      {/* kutipan */}
+      <div
+        style={{
+          position: "absolute",
+          left: textLeft,
+          width: Q_TEXT_W,
+          top: 0,
+          bottom: 0,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          textAlign: "center",
+          fontFamily: FONT,
+        }}
+      >
+        <div
+          style={{
+            fontFamily: FONT_BLOCK,
+            fontSize: 210,
+            lineHeight: 0.8,
+            height: 120,
+            color: C.neon,
+            textShadow: `0 0 30px ${C.neonGlow}`,
+            transform: `scale(${mark}) rotate(${interpolate(mark, [0, 1], [-20, 0])}deg)`,
+            opacity: mark,
+          }}
+        >
+          “
+        </div>
+        <div style={{ fontSize: size, fontWeight: 800, lineHeight: 1.22, color: C.white, textShadow: SHADOW, marginTop: 10, width: Q_TEXT_W, overflowWrap: "break-word" }}>
+          {tokens.map((t, i) => {
+            const at = t0 + ((t1 - t0) * i) / Math.max(1, tokens.length);
+            const o = interpolate(frame, [at, at + 6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+            return (
+              <React.Fragment key={i}>
+                <span
+                  style={{
+                    display: "inline-block",
+                    opacity: o,
+                    transform: `translateY(${(1 - o) * 18}px)`,
+                    ...(t.hl ? { background: C.neon, color: C.onAccent, borderRadius: 10, padding: "0 12px", margin: "2px 0", textShadow: "none" } : {}),
+                  }}
+                >
+                  {t.w}
+                </span>{" "}
+              </React.Fragment>
+            );
+          })}
+        </div>
+        {cw.name ? (
+          <div style={{ marginTop: 40, display: "flex", flexDirection: "column", alignItems: "center", clipPath: `inset(0 ${(1 - nameIn) * 50}% 0 ${(1 - nameIn) * 50}%)` }}>
+            <div style={{ background: C.neon, color: C.onAccent, fontSize: Math.min(34, Math.floor((Q_TEXT_W - 40) / Math.max(1, cw.name.length * 0.68))), fontWeight: 900, padding: "8px 20px", borderRadius: 8, letterSpacing: 1, textTransform: "uppercase", whiteSpace: "nowrap", textAlign: "center" }}>
+              {cw.name}
+            </div>
+            {cw.role ? <div style={{ marginTop: 10, color: "rgba(255,255,255,0.8)", fontSize: 30, fontWeight: 700 }}>{cw.role}</div> : null}
+          </div>
+        ) : null}
+        {cw.source ? <div style={{ marginTop: 18, color: "rgba(255,255,255,0.55)", fontSize: 22, fontWeight: 700, opacity: nameIn }}>{cw.source}</div> : null}
       </div>
     </AbsoluteFill>
   );
@@ -348,12 +632,14 @@ export const CutawayScene: React.FC<{ cw: CW }> = ({ cw }) => {
   const pin = interpolate(frame, [0, T_IN], [0, 1], { extrapolateRight: "clamp" });
   const pout = interpolate(frame, [len - T_OUT, len], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const inTr = cw.in ?? "flash";
-  const outTr = cw.out ?? "zoom";
+  const outTr = cw.chainOut ? "cut" : cw.out ?? "zoom";
   const a = transitionStyle(inTr, pin, `i${cw.start}`);
   const b = frame >= len - T_OUT ? transitionStyle(outTr, pout, `o${cw.start}`) : { style: {}, flash: 0 };
   const body =
     cw.kind === "kinetic" ? (
       <Kinetic cw={cw} />
+    ) : cw.kind === "quote" ? (
+      <Quote cw={cw} />
     ) : cw.kind === "object" ? (
       <ObjectShot cw={cw} />
     ) : (
@@ -365,6 +651,7 @@ export const CutawayScene: React.FC<{ cw: CW }> = ({ cw }) => {
   const flash = Math.max(a.flash, b.flash);
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
+      {cw.chainIn && frame < T_IN ? <AbsoluteFill style={{ background: "#07090a" }} /> : null}
       <AbsoluteFill style={b.style}>
         <AbsoluteFill style={a.style}>{body}</AbsoluteFill>
       </AbsoluteFill>

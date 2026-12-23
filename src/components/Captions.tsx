@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Broll, Word, Cutaway } from "../types";
-import { C, FONT, SAFE } from "../theme";
+import { C, FONT, SAFE, txt } from "../theme";
 
 type Group = { words: Word[]; s: number; e: number };
 
@@ -45,8 +45,8 @@ export const Captions: React.FC<{ words: Word[]; broll: Broll[]; cutaways: Cutaw
   // saat cutaway: kinetic = teksnya sudah tampil besar → subtitle disembunyikan;
   // footage/objek = pembicara tidak tampil → subtitle turun ke bawah (di atas zona caption TikTok)
   const cw = cutaways.find((c) => t >= c.start && t < c.end);
-  if (cw?.kind === "kinetic" || cw?.lines?.length) return null; // teks besar sudah tampil
-  const top = cw ? SAFE.bottom - 150 : baseTop;
+  if (cw?.kind === "kinetic" || cw?.kind === "quote" || cw?.lines?.length) return null; // teks besar sudah tampil
+  const top = cw ? Math.max(SAFE.bottom - 150, baseTop) : baseTop;
   const pop = spring({ frame: frame - Math.round(g.s * fps), fps, config: { damping: 14, stiffness: 220 }, durationInFrames: 8 });
 
   return (
@@ -76,9 +76,11 @@ export const Captions: React.FC<{ words: Word[]; broll: Broll[]; cutaways: Cutaw
             <span
               key={i}
               style={{
-                color: active ? C.neon : C.white,
+                color: active ? txt(C.neon) : C.white,
                 transform: `scale(${active ? 1.05 : 1})`,
                 display: "inline-block",
+                // palet monoText: kata aktif diberi blok highlight warna aksen
+                ...(C.monoText && active ? { background: C.neon, borderRadius: 10, padding: "0 12px", margin: "0 -12px" } : {}),
                 WebkitTextStroke: "8px rgba(0,0,0,0.9)",
                 paintOrder: "stroke fill",
                 textShadow: active ? `0 0 28px ${C.neonGlow}` : "0 6px 18px rgba(0,0,0,0.6)",

@@ -83,8 +83,8 @@ const Neon: React.FC = () => {
   const shift = (frame * 0.4) % 90;
   return (
     <AbsoluteFill style={{ background: C.bg }}>
-      <AbsoluteFill style={{ background: "radial-gradient(circle at 15% 90%, rgba(139,212,0,0.5) 0%, rgba(40,70,0,0.22) 35%, rgba(5,7,6,0) 65%)" }} />
-      <AbsoluteFill style={{ background: "radial-gradient(circle at 90% 10%, rgba(139,212,0,0.25) 0%, rgba(5,7,6,0) 45%)" }} />
+      <AbsoluteFill style={{ background: `radial-gradient(circle at 15% 90%, rgba(${C.deepRgb},0.5) 0%, rgba(${C.deepRgb},0.12) 35%, rgba(5,7,6,0) 65%)` }} />
+      <AbsoluteFill style={{ background: `radial-gradient(circle at 90% 10%, rgba(${C.deepRgb},0.25) 0%, rgba(5,7,6,0) 45%)` }} />
       <AbsoluteFill
         style={{
           backgroundImage: "linear-gradient(rgba(255,255,255,0.04) 2px, transparent 2px), linear-gradient(90deg, rgba(255,255,255,0.04) 2px, transparent 2px)",
@@ -99,7 +99,7 @@ const Neon: React.FC = () => {
 const Particles: React.FC = () => {
   const frame = useCurrentFrame();
   return (
-    <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 30%, #13210a 0%, #050706 70%)" }}>
+    <AbsoluteFill style={{ background: `radial-gradient(ellipse at 50% 30%, ${C.bgTint} 0%, #050706 70%)` }}>
       {Array.from({ length: 45 }).map((_, i) => {
         const size = 6 + random(`ps${i}`) * 26;
         const speed = 0.6 + random(`pv${i}`) * 1.6;

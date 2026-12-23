@@ -141,3 +141,45 @@ def run(root: Path, video: Path, job_dir: Path, duration: float) -> dict:
     metrics_file.write_text(json.dumps(person, indent=1), encoding="utf-8")
     print(f"  selesai {n} frame dalam {time.time() - t0:.0f} dtk")
     return person
+
+
+def cutout(root: Path, src: Path, dest: Path, crop: list[float] | None = None) -> tuple[int, int]:
+    """Hapus latar foto tokoh -> PNG transparan, dipangkas ke badan. `crop` = [x,y,w,h] pecahan
+    (opsional, pilih satu orang dari foto ramai). Hasil di-cache. Return (lebar, tinggi)."""
+    import cv2
+
+    if dest.exists() and dest.stat().st_mtime > src.stat().st_mtime:
+        im = cv2.imread(str(dest), cv2.IMREAD_UNCHANGED)
+        return im.shape[1], im.shape[0]
+    data = np.fromfile(str(src), np.uint8)  # aman untuk path berspasi/unicode di Windows
+    bgr = cv2.imdecode(data, cv2.IMREAD_COLOR)
+    if bgr is None:
+        raise SystemExit(f"foto tidak bisa dibaca: {src}")
+    if crop:
+        h0, w0 = bgr.shape[:2]
+        x, y, w, h = crop
+        bgr = bgr[int(y * h0):int((y + h) * h0), int(x * w0):int((x + w) * w0)]
+    H, W = bgr.shape[:2]
+    k = min(1.0, 1600 / max(W, H))
+    if k < 1:
+        bgr = cv2.resize(bgr, (int(W * k) // 2 * 2, int(H * k) // 2 * 2), interpolation=cv2.INTER_AREA)
+    H, W = bgr.shape[:2]
+    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    sess, _ = _session(model_path(root))
+    src_t = (rgb.astype(np.float32) / 255).transpose(2, 0, 1)[None]
+    ds = np.array([min(1.0, 512 / max(W, H))], np.float32)
+    rec = [np.zeros([1, 1, 1, 1], np.float32)] * 4
+    for _ in range(8):  # model video: ulangi frame yang sama supaya matte stabil
+        _, pha, *rec = sess.run(None, {"src": src_t, "r1i": rec[0], "r2i": rec[1], "r3i": rec[2], "r4i": rec[3], "downsample_ratio": ds})
+    a8 = (np.clip(pha[0, 0], 0, 1) * 255).astype(np.uint8)
+    ys, xs = np.where(a8 > 40)
+    if len(xs) < 100:
+        raise SystemExit(f"tidak ada orang terdeteksi di {src.name} — pakai foto lain atau atur 'crop'")
+    pad = int(0.03 * max(W, H))
+    x0, x1 = max(0, xs.min() - pad), min(W, xs.max() + pad)
+    y0, y1 = max(0, ys.min() - pad), min(H, ys.max() + 1)
+    out = np.dstack([bgr, a8])[y0:y1, x0:x1]
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    ok, buf = cv2.imencode(".png", out)
+    buf.tofile(str(dest))
+    return out.shape[1], out.shape[0]

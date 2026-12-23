@@ -13,12 +13,15 @@ Argumen opsional: `$ARGUMENTS` = nama file video dan/atau script.
 
 ## 1. Cari bahan
 
+- VO (suara saja + brief bos): `input/vo/` → pakai `prepare --audio` (lihat "Mode VO" di reference.md).
 - Video: argumen user, atau `input/*.mp4`, atau `*.mp4` di root. Folder `referensi/` berisi video
   contoh gaya, bukan bahan edit. Kalau ada beberapa kandidat, tanya user yang mana.
 - Script: `.txt` dengan nama sama seperti video, atau `script.txt`, atau satu-satunya `.txt`
   di root/`input/`. Script opsional — tanpa script, ejaan diambil dari Whisper (cek typo!).
 - Footage latar (foto/video/screenshot berita/foto tokoh): `input/footage/`, atau folder yang
   user sebut. Boleh kosong — latar diganti motion grafik.
+- **Brand**: tanya user videonya untuk **PAS Newsroom** (`"brand": "pas"`, merah + logo) atau
+  **pribadi** (default, merah tanpa logo) kalau belum jelas.
 - Nama job: slug dari nama video (mis. `mentahan`), atau nama yang user minta.
 
 ## 2. Siapkan (lokal, ±1 menit)

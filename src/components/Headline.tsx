@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Headline as H } from "../types";
-import { C, FONT, SAFE } from "../theme";
+import { C, FONT, SAFE, txt } from "../theme";
 import { Icon } from "./Icon";
 
 // Gaya "angka besar + judul neon + penanda 1—2—3" seperti video contoh.
@@ -62,7 +62,7 @@ export const Headline: React.FC<{ h: H }> = ({ h }) => {
           ) : null}
           <div
             style={{
-              color: C.neon,
+              color: txt(C.neon),
               fontSize: h.title.length > 30 ? 56 : h.title.length > 18 ? 64 : 76,
               fontWeight: 800,
               lineHeight: 1.05,
@@ -88,7 +88,7 @@ export const Headline: React.FC<{ h: H }> = ({ h }) => {
               boxShadow: `0 0 40px ${C.neonGlow}`,
             }}
           >
-            {h.badge ? <div style={{ color: "#111", fontSize: 26, fontWeight: 800 }}>{h.badge}</div> : null}
+            {h.badge ? <div style={{ color: C.onAccent, fontSize: 26, fontWeight: 800 }}>{h.badge}</div> : null}
             <Icon name={h.icon} size={64} color="#111" />
           </div>
         ) : null}

@@ -3,6 +3,7 @@
 Perintah:
   python pipeline/run.py setup                          # buat SFX & musik sintetis (sekali saja)
   python pipeline/run.py prepare --video X.mp4 [--script X.txt] [--job nama]
+  python pipeline/run.py prepare --audio VO.mp3 [--script X.txt] [--job nama]   (mode VO)
   python pipeline/run.py footage --job nama [--dir folder] # daftar + lembar kontak footage latar
   python pipeline/run.py check   --job nama              # validasi plan.json tanpa render
   python pipeline/run.py still   --job nama --t 12.5     # render 1 frame untuk cek cepat
@@ -55,9 +56,12 @@ def cmd_prepare(a: argparse.Namespace) -> None:
     import matte
     import media
 
-    video = Path(a.video).resolve()
+    src = a.audio or a.video
+    if not src:
+        raise SystemExit("Isi --video (talking head) atau --audio (VO).")
+    video = Path(src).resolve()
     if not video.exists():
-        raise SystemExit(f"Video tidak ditemukan: {video}")
+        raise SystemExit(f"File tidak ditemukan: {video}")
     script = Path(a.script).resolve() if a.script else None
     if script and not script.exists():
         raise SystemExit(f"Script tidak ditemukan: {script}")
@@ -68,8 +72,12 @@ def cmd_prepare(a: argparse.Namespace) -> None:
     info = media.prepare_audio(video, jd)
     print(f"[2/3] Timing kata ({'script + ' if script else ''}Whisper)")
     stats = align.run(jd, script, a.model, info["duration"])
-    print("[3/3] Potong badan dari latar (AI)")
-    person = matte.run(ROOT, video, jd, info["duration"])
+    if info.get("audioOnly"):
+        print("[3/3] Mode VO: tanpa pembicara di layar (full motion grafik)")
+        person = None
+    else:
+        print("[3/3] Potong badan dari latar (AI)")
+        person = matte.run(ROOT, video, jd, info["duration"])
     meta = {"job": job, "source": str(video), "script": str(script) if script else None, **info, **stats, "person": person}
     (jd / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Selesai dalam {time.time() - t0:.0f} dtk. Durasi {info['duration']:.1f} dtk, {stats['sentences']} kalimat.")
@@ -165,7 +173,8 @@ def main() -> None:
     s = sub.add_parser("setup")
     s.add_argument("--force", action="store_true")
     s = sub.add_parser("prepare")
-    s.add_argument("--video", required=True)
+    s.add_argument("--video", help="video talking head")
+    s.add_argument("--audio", help="file VO (suara saja) -> mode full motion grafik")
     s.add_argument("--script")
     s.add_argument("--job")
     s.add_argument("--model", default="small", help="model Whisper: tiny/base/small/medium")

@@ -105,6 +105,14 @@ export type Person = {
   headW: number;
 };
 
+// Label rubrik gaya newsroom (pill merah di atas), mis. "EKONOMI 2027", + catatan kecil di sampingnya.
+export type Pill = {
+  text: string;
+  start: number;
+  end: number;
+  notes?: { text: string; start: number; end: number }[];
+};
+
 export type MotionBgStyle = "spotlight" | "neon" | "particles";
 
 export type Background = {
@@ -122,14 +130,14 @@ export type Background = {
 export type Transition = "cut" | "flash" | "zoom" | "whip" | "glitch";
 export type KineticLine = {
   text: string;
-  style?: "big" | "small" | "script" | "block"; // block = huruf kondensasi kapital besar
+  style?: "big" | "small" | "script" | "block" | "highlight"; // block = kapital kondensasi; highlight = teks gelap di blok warna
   color?: "white" | "neon" | "red" | "amber";
   at?: number; // detik muncul (absolut); default merata
 };
 export type Cutaway = {
   start: number;
   end: number;
-  kind: "footage" | "kinetic" | "object";
+  kind: "footage" | "kinetic" | "object" | "quote";
   in?: Transition;
   out?: Transition;
   // footage (berita, video, foto) — juga dipakai sebagai latar buram untuk kinetic/object
@@ -141,13 +149,31 @@ export type Cutaway = {
   zoom?: number; // skala akhir push-in (default 1.08 cover, 1.35 bila ada focus)
   source?: string; // teks kecil "Sumber: ..."
   dim?: number;
+  marks?: { box: [number, number, number, number]; at?: number }[]; // stabilo di kalimat berita: [x,y,w,h] pecahan gambar
+  page?: "light" | "dark"; // warna halaman berita (stabilo multiply di putih, screen di gelap)
+  chainIn?: boolean; // diisi pipeline: menyambung langsung dari cutaway sebelumnya (wajah tidak boleh terlihat)
+  chainOut?: boolean; // diisi pipeline: langsung disambung cutaway berikutnya
+  mw?: number; // ukuran media asli (diisi pipeline)
+  mh?: number;
   // kinetic
   lines?: KineticLine[];
   frame?: boolean; // bingkai sudut
+  align?: "center" | "left"; // rata kiri = gaya editorial
+  tilt?: number; // kemiringan kartu (derajat), mis. -3
   // object
   icon?: string;
   label?: string;
   tone?: "neon" | "red" | "amber" | "white";
+  // quote: foto tokoh + kutipan di sampingnya (src = foto)
+  quote?: string; // isi omongan; *kata* = highlight blok warna
+  name?: string; // nama tokoh
+  role?: string; // jabatan, teks kecil
+  cutout?: boolean; // default true: latar foto dihapus (AI)
+  crop?: [number, number, number, number]; // pilih satu orang dari foto ramai [x,y,w,h] pecahan
+  cutoutSrc?: string; // diisi pipeline
+  cw?: number;
+  ch?: number;
+  side?: "left" | "right"; // posisi foto (default kiri, kutipan di kanan)
 };
 
 export type RenderProps = {
@@ -156,7 +182,11 @@ export type RenderProps = {
   height: number;
   durationInFrames: number;
   voice: string; // path di dalam public/
-  person: Person;
+  person: Person | null; // null = mode VO (suara saja, layar penuh motion grafik)
+  palette?: "neon" | "yellow" | "pas"; // warna aksen (default neon hijau)
+  logo?: { src: string; height: number } | null; // logo channel tengah atas
+  cutFx?: number[]; // detik sambungan klip yang diberi transisi zoom-blur (diisi pipeline)
+  pills?: Pill[]; // label rubrik; boleh beberapa kali muncul
   headWidth: number; // lebar kepala yang diinginkan, pecahan lebar layar (mis. 0.40)
   backgrounds: Background[];
   defaultBackground: MotionBgStyle;

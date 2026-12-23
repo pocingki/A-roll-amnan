@@ -111,5 +111,7 @@ def resolve_files(root: Path, job: str, folder: Path, items: list[dict], warns: 
             _convert(src, dest, kind, fit, (need + 1.0) if (kind == "video" and need) else None, offset)
         it["src"] = f"work/{job}/media/{dest.name}"
         it[kind_key] = kind
+        pr = _probe(dest)
+        it["mw"], it["mh"] = pr["w"], pr["h"]  # ukuran media (untuk posisi stabilo)
         if kind == "video":
-            it["dur"] = _probe(dest)["dur"] or need
+            it["dur"] = pr["dur"] or need

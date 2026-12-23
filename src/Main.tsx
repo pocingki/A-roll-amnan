@@ -10,8 +10,10 @@ import { Cta, ProgressBar } from "./components/Extras";
 import { BrollScene } from "./broll/Scene";
 import { CutawayScene } from "./components/Cutaway";
 import { personBox } from "./layout";
-import { SAFE, sec } from "./theme";
+import { SAFE, applyPalette, sec } from "./theme";
 import { SafeZones } from "./components/SafeZones";
+import { PillBar, PILL_H } from "./components/Pill";
+import { Logo } from "./components/Logo";
 
 const PUNCH_FRAMES = 5;
 
@@ -53,37 +55,67 @@ const Stage: React.FC<{ p: RenderProps; faceY: number; areaBottom: number }> = (
         area={{ top: SAFE.top, bottom: areaBottom, left: SAFE.left, right: SAFE.right }}
         busy={busy}
       />
-      <PersonLayer person={p.person} headWidth={p.headWidth} />
+      {p.person ? <PersonLayer person={p.person} headWidth={p.headWidth} /> : null}
     </AbsoluteFill>
   );
 };
 
+// transisi singkat di sambungan klip (jump cut) yang tidak tertutup cutaway: zoom-blur + kilat tipis
+const CutFx: React.FC<{ cuts: number[]; children: React.ReactNode }> = ({ cuts, children }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const R = 5; // frame sebelum/sesudah sambungan
+  let k = 0;
+  for (const c of cuts) {
+    const d = Math.abs(frame - c * fps);
+    if (d < R) k = Math.max(k, 1 - d / R);
+  }
+  if (k <= 0) return <>{children}</>;
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{ filter: `blur(${14 * k}px) brightness(${1 + 0.35 * k})`, transform: `scale(${1 + 0.08 * k})` }}>{children}</AbsoluteFill>
+      <AbsoluteFill style={{ background: "#fff", opacity: 0.35 * k * k, mixBlendMode: "screen" }} />
+    </AbsoluteFill>
+  );
+};
+
+const Shift: React.FC<{ y: number; children: React.ReactNode }> = ({ y, children }) =>
+  y ? <AbsoluteFill style={{ transform: `translateY(${y}px)` }}>{children}</AbsoluteFill> : <>{children}</>;
+
 export const Main: React.FC<RenderProps> = (p) => {
+  applyPalette(p.palette); // harus sebelum komponen lain membaca warna C
   const { fps, durationInFrames } = useVideoConfig();
-  const box = personBox(p.person, p.headWidth);
-  // subtitle tepat di atas kepala (di luar zona caption/profil TikTok di bawah)
-  const captionTop = Math.max(SAFE.top + 330, box.headTopPx - 130);
+  const box = p.person ? personBox(p.person, p.headWidth) : null;
+  // subtitle tepat di atas kepala (di luar zona caption/profil TikTok di bawah);
+  // mode VO: tidak ada badan → grafik memakai hampir seluruh tinggi aman, subtitle di bawahnya
+  const captionTop = box ? Math.max(SAFE.top + 330, box.headTopPx - 130) : SAFE.bottom - 110;
+  // pill di atas menggeser grafik ke bawah selama pill tampil
+  const pills = p.pills ?? [];
+  const pillShift = (t: number) => (pills.some((x) => t >= x.start && t < x.end) ? PILL_H : 0);
   const graphicsBottom = captionTop - 16; // grafik atas berhenti sebelum subtitle
+  const faceY = box ? box.faceY : 900;
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#000", overflow: "hidden" }}>
-      <Stage p={p} faceY={box.faceY} areaBottom={graphicsBottom} />
+      <CutFx cuts={p.cutFx ?? []}>
+        <Stage p={p} faceY={faceY} areaBottom={graphicsBottom} />
+      </CutFx>
 
       {p.headlines.map((h, i) => (
         <Sequence key={`h${i}`} from={sec(h.start, fps)} durationInFrames={Math.max(1, sec(h.end - h.start, fps))} layout="none">
-          <Headline h={h} />
+          <Shift y={pillShift(h.start)}><Headline h={h} /></Shift>
         </Sequence>
       ))}
 
       {p.stepTracker ? (
         <Sequence from={sec(p.stepTracker.start, fps)} durationInFrames={Math.max(1, sec(p.stepTracker.end - p.stepTracker.start, fps))} layout="none">
-          <StepTracker st={p.stepTracker} offset={p.stepTracker.start} />
+          <Shift y={pillShift(p.stepTracker.start)}><StepTracker st={p.stepTracker} offset={p.stepTracker.start} /></Shift>
         </Sequence>
       ) : null}
 
       {p.broll.map((b, i) => (
         <Sequence key={`b${i}`} from={sec(b.start, fps)} durationInFrames={Math.max(1, sec(b.end - b.start, fps))}>
-          <BrollScene b={b} areaBottom={graphicsBottom} />
+          <BrollScene b={b} areaBottom={graphicsBottom} topOffset={pillShift(b.start)} centered={!p.person} />
         </Sequence>
       ))}
 
@@ -99,7 +131,15 @@ export const Main: React.FC<RenderProps> = (p) => {
         </Sequence>
       ))}
 
+      {/* pill rubrik tetap di atas cutaway */}
+      {pills.map((x, i) => (
+        <Sequence key={`p${i}`} from={sec(x.start, fps)} durationInFrames={Math.max(1, sec(x.end - x.start, fps))} layout="none">
+          <PillBar pill={x} />
+        </Sequence>
+      ))}
+
       {p.captions.enabled ? <Captions words={p.words} broll={p.broll} cutaways={p.cutaways ?? []} top={captionTop} /> : null}
+      {p.logo ? <Logo src={p.logo.src} height={p.logo.height} /> : null}
       {p.progressBar ? <ProgressBar /> : null}
       {p.showSafeZones ? <SafeZones /> : null}
 
@@ -115,7 +155,7 @@ export const Main: React.FC<RenderProps> = (p) => {
               interpolate(f, [0, fps], [0, 1], { extrapolateRight: "clamp" }),
               interpolate(f, [durationInFrames - fps * 2, durationInFrames], [1, 0], { extrapolateLeft: "clamp" }),
             );
-            const duck = interpolate(distToSpeech(t, p.sentences), [0, 0.35], [0.55, 1], { extrapolateRight: "clamp" });
+            const duck = interpolate(distToSpeech(t, p.sentences), [0, 0.35], [p.person ? 0.55 : 0.4, 1], { extrapolateRight: "clamp" });
             return p.music!.volume * fade * duck;
           }}
         />

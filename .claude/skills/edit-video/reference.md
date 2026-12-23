@@ -25,10 +25,32 @@ Contoh lengkap yang sudah teruji: `examples/plan-psel.json` di folder skill ini.
 }
 ```
 
+### brand — gaya akun (TANYA user di awal: PAS Newsroom atau pribadi?)
+Dua brand sama-sama: teks putih/hitam, highlight & motion grafik merah #B41E27.
+- `"brand": "pribadi"` (default): tanpa logo — akun pribadi user.
+- `"brand": "pas"`: PAS Newsroom — plus logo putih PAS di tengah atas (batas bawah tab TikTok). Tulisan VO PAS: lugas, objektif,
+  tanpa "bukan X, tapi Y", tanpa em-dash, tanpa ajakan komentar.
+- Boleh ditimpa manual: `"palette": "neon"|"pas"|"yellow"`, `"logo": {file, height}` atau `false`.
+
 ### Badan & latar
 Badan sudah dipotong otomatis dari latar aslinya (AI) dan selalu tampil di bawah layar; kepala
 mulai kira-kira di tengah layar. Setengah atas layar = ruang headline & motion grafik.
 `headWidth` 0.34–0.42 (default 0.38). Lebih kecil = badan lebih kecil, ruang grafik lebih luas.
+
+### Mode VO (suara saja, tanpa pembicara)
+`prepare --audio "input/vo/<file>.mp3" --script <script.txt>` → `meta.audioOnly = true`, tidak
+ada badan di layar. Grafik memakai area y=290..±1200, subtitle di bawahnya. Karena tidak ada
+wajah untuk "kembali", isi hampir seluruh durasi dengan B-roll/headline/cutaway berselang-seling
+(jarak antar-cutaway boleh < 3 dtk). `headWidth`/`zooms` tidak berpengaruh banyak.
+Bila `vo.txt` berisi brief + script, ambil kalimat ucapan saja ke `public/work/<job>/script_vo.txt`.
+
+### pill — label rubrik gaya newsroom (opsional)
+```json
+"pill": { "text": "EKONOMI 2027", "start": 0, "end": 52,
+          "notes": [ { "text": "Hambalang · 21 Des 2026", "start": 0.3, "end": 17.5 } ] }
+```
+Pill merah di kiri atas (tetap tampil di atas cutaway); `notes` = teks putih kecil di sampingnya
+(≤ 26 huruf supaya satu baris). Headline/B-roll otomatis turun 96 px selama pill tampil.
 
 ### Zona aman TikTok (otomatis)
 Semua teks & grafik ditaruh di antara y=290 (di bawah tab "Untuk Anda"; patokan logo di editan
@@ -83,23 +105,55 @@ penuh lain lalu kembali. Pembicara TIDAK harus selalu tampil.
   suasana (`fit: "cover"`, default; `from` = detik mulai potongan video). `source` = kredit kecil.
   `lines` (opsional, sama seperti kinetic) = teks besar di bagian bawah footage — dipakai untuk
   **hook di detik 0** (foto tokoh + teks hook sekaligus). Subtitle disembunyikan saat ada lines.
+  **Stabilo (WAJIB untuk screenshot berita):** `marks: [{ "box": [x, y, lebar, tinggi], "at": detik }]`
+  = sapuan highlighter merah di kalimat berita yang **sesuai dengan yang sedang diucapkan**.
+  `box` pecahan 0..1 dari gambar asli — **lihat gambarnya (Read)** lalu ukur per baris teks
+  (1 box per baris; kalimat 2 baris = 2 box). `at` = detik kata itu diucapkan (words.json),
+  default berurutan mulai 0,6 dtk. `page`: `"light"` (default, halaman putih) / `"dark"`
+  (halaman gelap, teks putih). Pastikan `focus`/`zoom` tidak membuat baris yang distabilo
+  keluar bingkai. 1–3 baris per screenshot, jangan semua.
   → **Setiap kali kalimat menyebut berita/data/dokumen/tokoh dan ada footage-nya, cut ke situ.**
 - `kinetic`: tipografi layar penuh dari kata yang diucapkan (subtitle otomatis disembunyikan).
-  `lines[]` maks 4–5. **Batas huruf per baris (wajib, supaya tidak keluar frame):** `block` ≤ 9,
-  `big` ≤ 14, `script` ≤ 16, `small` ≤ 24 — lebih panjang → pecah jadi 2 baris (`check` memberi
+  `lines[]` maks 4–5. **Isi baris HARUS kata yang benar-benar diucapkan di rentang waktu itu**
+  (cek words.json) — jangan menambah kalimat/angka yang belum atau tidak diucapkan. **Batas huruf per baris (wajib, supaya tidak keluar frame):** `block` ≤ 9,
+  `big` ≤ 14, `script` ≤ 16, `highlight` ≤ 14, `small` ≤ 24 — lebih panjang → pecah jadi 2 baris (`check` memberi
   peringatan `FRAME`). Ukuran huruf otomatis dibatasi lebar 620 px di tengah area aman, bingkai
   sudut ikut merapat; jangan menaikkan ukuran font di `Cutaway.tsx` melebihi batas itu. `style`: `small` (pengantar), `big` (kata utama),
-  `script` (huruf sambung miring — 1 kata aksen), `block` (KAPITAL kondensasi — kata paling keras,
+  `script` (huruf sambung miring — 1 kata aksen), `highlight` (teks gelap di atas blok warna
+  ala stabilo — pengganti `script` bila user tidak mau tulisan sambung; warna blok = `color`), `block` (KAPITAL kondensasi — kata paling keras,
   mis. angka/"PALSU"/"BAHAYA"). `color`: white/neon/red/amber — 1 warna aksen per kartu, merah
   untuk hal negatif. `at` = detik kata itu diucapkan (words.json) → baris muncul tepat saat
   diucapkan. `frame: true` = bingkai sudut. Boleh `file` untuk latar buram.
   → Untuk hook, kalimat kunci, angka besar, pertanyaan retoris, punchline.
+- `quote`: **foto tokoh + kutipan di sampingnya** — pakai setiap kali kalimat berbentuk
+  "<tokoh> bilang / menyebut / menuduh / mengatakan ...". `file` = foto tokoh (wajah jelas,
+  potret lebih bagus), `quote` = isi omongan diringkas ≤ 110 huruf (`*kata*` = blok highlight,
+  1–2 kata), `name`, `role` (jabatan), `source` (kredit foto), `focus` [x,y] titik wajah,
+  `side` = posisi foto `left` (default, pilihan user: foto kiri, kutipan kanan) / `right`.
+  **Latar foto otomatis dihapus (AI)** → tokoh berdiri UTUH di atas panel merah (tidak boleh terpotong). Foto ramai (rapat dll.) → `crop: [x, y, w, h]` pecahan untuk memilih satu orang
+  (lihat fotonya dulu); foto kecil/buram hasilnya ikut buram → minta foto potret yang tajam.
+  `cutout: false` = foto utuh dalam kartu (mis. foto suasana, bukan orang).
+  Durasi ≥ 2.5 dtk (kata muncul berurutan sampai ±55% durasi). Subtitle disembunyikan.
+  Kutipan harus sesuai fakta/ucapan asli — jangan mengarang kata-kata tokoh.
+  ```json
+  { "start": 6.95, "end": 11.2, "kind": "quote", "in": "whip", "file": "prabowo.jpg",
+    "quote": "LSP ingin menjatuhkan pemerintah dan *membunuh* saya",
+    "name": "Prabowo Subianto", "role": "Presiden RI", "source": "Foto: Setpres" }
+  ```
 - `object`: ikon lucide raksasa berputar 3D + label `[ label ]`. Untuk benda/konsep tunggal
   (uang → `Banknote`, listrik → `Zap`, sampah → `Trash`, rumah sakit → `Hospital`).
 
 **Transisi** `in` / `out`: `flash` (kilat putih + impact, default masuk), `zoom` (default keluar),
 `whip` (geser cepat — cocok ke footage/berita), `glitch` (hal negatif/mengejutkan), `cut`.
 SFX transisi otomatis. Variasikan, jangan pakai yang sama berturut-turut.
+
+**Sambungan klip & jeda wajah (WAJIB — `check` memberi peringatan `CUT` / `GAP`)**
+- User merekam **take per klip** lalu disambung. Sambungan dideteksi otomatis (`meta.cuts`).
+  Taruh cutaway **di sambungan**: `start` ≤ sambungan − 0.05 atau `end` ≥ sambungan + 0.3
+  (sambungan harus terjadi saat cutaway tampil penuh, bukan saat transisi keluarnya).
+- Sambungan yang tidak tertutup cutaway otomatis diberi transisi zoom-blur singkat (`cutFx`).
+- **Jangan biarkan wajah tampil < 1.2 dtk** di antara dua cutaway — sambung langsung
+  (`end` = `start` berikutnya, `out: "cut"`) atau beri jarak ≥ 1.2 dtk.
 
 **Ritme**
 - Cutaway 20–45% durasi, tiap 1–4 detik (kinetic 1.5–3.5, footage berita 2.5–5).

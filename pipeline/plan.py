@@ -7,11 +7,16 @@ from pathlib import Path
 
 FPS = 30
 MOTION_BG = {"spotlight", "neon", "particles"}
-CUTAWAY_KINDS = {"footage", "kinetic", "object"}
+# gaya per brand: "pas" = PAS Newsroom (merah + logo), "pribadi" = akun pribadi (merah, tanpa logo)
+BRANDS = {
+    "pribadi": {"palette": "pas", "logo": None},
+    "pas": {"palette": "pas", "logo": {"file": "input/footage/PAS NEWSROOM WHITE LOGO.png", "height": 125}},
+}
+CUTAWAY_KINDS = {"footage", "kinetic", "object", "quote"}
 TRANSITIONS = {"cut", "flash", "zoom", "whip", "glitch"}
-LINE_STYLES = {"big", "small", "script", "block"}
+LINE_STYLES = {"big", "small", "script", "block", "highlight"}
 # Batas huruf per baris supaya teks tetap besar & di dalam bingkai/area aman (lihat TEXT_W di Cutaway.tsx)
-LINE_MAX_CHARS = {"block": 9, "big": 14, "script": 16, "small": 24}
+LINE_MAX_CHARS = {"block": 9, "big": 14, "script": 16, "small": 24, "highlight": 14}
 BROLL_TYPES = {"stat", "checklist", "locations", "timeline", "warning", "compare", "statement", "icons", "phone", "photo"}
 
 
@@ -126,6 +131,19 @@ def validate(plan: dict, duration: float, icons: set[str]) -> list[str]:
                 raise PlanError(f"{w}: transisi '{c[k]}' tidak dikenal. Pilihan: {sorted(TRANSITIONS)}")
         if c["kind"] == "footage" and not c.get("file"):
             raise PlanError(f"{w}: footage butuh 'file'")
+        for k, m in enumerate(c.get("marks", []) or []):
+            r = m.get("box")
+            if not (isinstance(r, list) and len(r) == 4 and all(0 <= v <= 1 for v in r)):
+                raise PlanError(f"{w}: marks[{k}].box harus [x, y, lebar, tinggi] pecahan 0..1 dari gambar")
+            if m.get("at") is not None and not (c["start"] <= m["at"] < c["end"]):
+                warn.append(f"{w}: marks[{k}].at {m['at']} di luar durasi cutaway")
+        if c["kind"] == "quote":
+            if not c.get("file") or not c.get("quote"):
+                raise PlanError(f"{w}: quote butuh 'file' (foto tokoh) dan 'quote' (isi omongan)")
+            if len(c["quote"].replace("*", "")) > 110:
+                warn.append(f"FRAME: {w}: kutipan {len(c['quote'])} huruf > 110 → huruf mengecil; ringkas kutipannya")
+            if c["end"] - c["start"] < 2.0:
+                warn.append(f"{w}: kutipan < 2 detik, susah terbaca")
         if c["kind"] == "kinetic" and not c.get("lines"):
             raise PlanError(f"{w}: kinetic butuh 'lines'")
         if c.get("lines"):
@@ -301,9 +319,18 @@ def sfx_cues(plan: dict, has_number_riser: bool = True) -> list[dict]:
             for i, ln in enumerate(lines[1:], 1):
                 at = ln.get("at", c["start"] + (4 + i * (c["end"] - c["start"]) * FPS * 0.6 / len(lines)) / FPS)
                 add("bass_drop" if ln.get("style") == "block" else "pop", at, 0.3 if ln.get("style") == "block" else 0.25)
+        for k, m in enumerate(c.get("marks", []) or []):
+            add("pop", m.get("at", c["start"] + 0.6 + k * 0.35), 0.15)
+        if c["kind"] == "quote":
+            add("pop", c["start"] + 0.35, 0.25)
+            if c.get("name"):
+                add("pop", c["start"] + 0.75, 0.2)
         elif c["kind"] == "object":
             add("riser", c["start"] - 0.9, 0.15)
             add("ding", c["start"] + 0.45, 0.3)
+
+    for t in plan.get("_cutFx", []):  # transisi zoom-blur di sambungan klip
+        add("whoosh", t - 0.12, 0.22)
 
     st = plan.get("stepTracker")
     if st:
@@ -318,6 +345,13 @@ def sfx_cues(plan: dict, has_number_riser: bool = True) -> list[dict]:
     level = float(plan.get("sfxLevel", 1.0))
     for c in plan.get("sfx", []):  # SFX tambahan manual dari plan
         add(c["name"], c["start"], c.get("volume", 0.4))
+    gap = float(plan.get("sfxMinGap", 0.0))
+    if gap > 0:  # buang efek yang berdempetan (yang lebih keras dipertahankan)
+        kept: list[dict] = []
+        for c in sorted(cues, key=lambda c: (-c["volume"], c["start"])):
+            if all(abs(c["start"] - k["start"]) >= gap for k in kept):
+                kept.append(c)
+        cues = kept
     for c in cues:
         c["volume"] = round(c["volume"] * level, 3)
     return sorted(cues, key=lambda c: c["start"])
@@ -347,6 +381,14 @@ def build_props(root: Path, job: str) -> tuple[dict, list[str]]:
 
     import stock
 
+    # sambungan klip di video mentah (take per klip) — dideteksi sekali, disimpan di meta
+    if meta.get("person") and "cuts" not in meta and meta.get("source") and Path(meta["source"]).exists():
+        import media
+
+        print("  deteksi sambungan klip...")
+        meta["cuts"] = media.detect_cuts(Path(meta["source"]))
+        (jd / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    cuts = [] if plan.get("cutFx") is False else meta.get("cuts", [])
     warnings = validate(plan, duration, lucide_icons(root))
     warnings += hook_check(plan, words, duration)
     bgs = sorted(plan.get("backgrounds", []), key=lambda b: b["start"])
@@ -367,6 +409,43 @@ def build_props(root: Path, job: str) -> tuple[dict, list[str]]:
         if b["type"] in ("photo", "phone") and not b.get("src"):
             raise PlanError(f"broll {b['type']} di {b['start']} dtk butuh 'file' (nama file di folder footage)")
     footage.resolve_files(root, job, fdir, [c for c in plan.get("cutaways", []) if c.get("file")], warnings, "cutaway", kind_key="media")
+    cws_sorted = sorted(plan.get("cutaways", []), key=lambda c: c["start"])
+    for a, b in zip(cws_sorted, cws_sorted[1:]):  # disambung langsung → tanpa celah wajah
+        if abs(b["start"] - a["end"]) <= 0.05:
+            a["chainOut"] = True
+            b["chainIn"] = True
+    # pembicara tampil sebentar banget di antara dua cutaway = transisi jelek
+    MIN_FACE = 1.2
+    edges = [(0.0, 0.0)] + [(c["start"], c["end"]) for c in cws_sorted] + [(duration, duration)]
+    for (a0, a1), (b0, b1) in zip(edges, edges[1:]):
+        gap = b0 - a1
+        if 0.02 < gap < MIN_FACE:
+            warnings.append(f"GAP: wajah cuma tampil {gap:.2f} dtk ({a1:.2f}–{b0:.2f}) — sambung cutaway-nya langsung "
+                            f"(end = start berikutnya) atau beri jarak ≥ {MIN_FACE} dtk")
+    # sambungan klip: tertutup bila terjadi saat cutaway tampil penuh (bukan di transisi keluarnya)
+    cut_fx = []
+    for t in cuts:
+        cov = next((c for c in cws_sorted if c["start"] - 0.06 <= t <= c["end"] - 0.25), None)
+        if cov:
+            continue
+        near = next((c for c in cws_sorted if abs(c["end"] - t) < 0.6 or abs(c["start"] - t) < 0.6), None)
+        if near:
+            warnings.append(f"CUT: sambungan klip {t:.2f} dtk mepet ujung cutaway {near['start']}–{near['end']} → "
+                            f"geser start ≤ {t - 0.05:.2f} atau end ≥ {t + 0.3:.2f} supaya tertutup")
+        cut_fx.append(t)
+    plan["_cutFx"] = cut_fx
+    # kutipan: foto tokoh dihapus latarnya (AI) -> PNG transparan
+    for c in plan.get("cutaways", []):
+        if c["kind"] == "quote" and c.get("cutout", True):
+            import matte
+
+            if c.get("media") == "video":
+                raise PlanError(f"quote {c['start']} dtk: file harus foto, bukan video")
+            stem = Path(c["src"]).stem + ("-" + "-".join(f"{v:g}" for v in c["crop"]) if c.get("crop") else "")
+            dst = jd / "media" / f"{stem}-cutout.png"
+            print(f"  hapus latar foto: {c['file']}") if not dst.exists() else None
+            c["cw"], c["ch"] = matte.cutout(root, fdir / c["file"], dst, c.get("crop"))
+            c["cutoutSrc"] = f"work/{job}/media/{dst.name}"
     backgrounds, bg_warns = stock.resolve(root, job, bgs)
     warnings += bg_warns
     # screenshot (contain) harus terbaca: jangan ditimpa B-roll/headline
@@ -386,8 +465,39 @@ def build_props(root: Path, job: str) -> tuple[dict, list[str]]:
             merged.append(dict(b))
     backgrounds = merged
     person = meta.get("person")
-    if not person:
+    vo_only = bool(meta.get("audioOnly"))
+    if not person and not vo_only:
         raise PlanError("Data badan belum ada. Jalankan ulang: python pipeline/run.py prepare ...")
+    pills = plan.get("pills") or ([plan["pill"]] if plan.get("pill") else [])
+    for k, pill in enumerate(pills):
+        pill.setdefault("start", 0)
+        pill["end"] = min(pill.get("end", duration), duration)
+        if not pill.get("text") or not (0 <= pill["start"] < pill["end"]):
+            raise PlanError(f"pills[{k}]: isi 'text', 'start', 'end' yang valid")
+        for n in pill.get("notes", []):
+            if not n.get("text") or not (n["start"] < n["end"]):
+                raise PlanError(f"pills[{k}].notes: tiap catatan butuh text/start/end")
+            if len(n["text"]) > 26:
+                warnings.append(f"FRAME: pill note '{n['text']}' > 26 huruf, bisa terpotong")
+    logo = None
+    brand = BRANDS[plan.get("brand", "pribadi")] if plan.get("brand", "pribadi") in BRANDS else None
+    if brand is None:
+        raise PlanError(f"brand '{plan.get('brand')}' tidak dikenal. Pilihan: {sorted(BRANDS)}")
+    logo_cfg = plan["logo"] if "logo" in plan else brand["logo"]
+    if logo_cfg and not (root / logo_cfg["file"]).exists() and "logo" not in plan:
+        logo_cfg = None  # logo brand belum ada di folder footage
+    if logo_cfg:
+        import shutil
+
+        plan["logo"] = logo_cfg
+        lf = Path(plan["logo"]["file"])
+        lf = lf if lf.is_absolute() else root / lf
+        if not lf.exists():
+            raise PlanError(f"logo tidak ditemukan: {lf}")
+        dst = jd / ("logo" + lf.suffix.lower())
+        if not dst.exists() or dst.stat().st_mtime < lf.stat().st_mtime:
+            shutil.copy2(lf, dst)
+        logo = {"src": f"work/{job}/{dst.name}", "height": int(plan["logo"].get("height", 100))}
     zooms = plan.get("zooms") or auto_zooms(sentences, plan["broll"], plan.get("emphasis", []))
     music_cfg = plan.get("music", {})
     music_src = pick_music(root, music_cfg.get("mood", "serius"))
@@ -399,6 +509,10 @@ def build_props(root: Path, job: str) -> tuple[dict, list[str]]:
         "durationInFrames": int(round(duration * FPS)),
         "voice": f"work/{job}/voice.wav",
         "person": person,
+        "pills": pills,
+        "logo": logo,
+        "cutFx": cut_fx,
+        "palette": plan.get("palette", brand["palette"]),
         "headWidth": float(plan.get("headWidth", 0.38)),
         "backgrounds": backgrounds,
         "defaultBackground": plan.get("defaultBackground", "spotlight"),

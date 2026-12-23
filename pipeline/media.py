@@ -5,16 +5,22 @@ import json
 import subprocess
 from pathlib import Path
 
+AUDIO_EXT = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"}
+
 
 def probe(path: Path) -> dict:
     out = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-         "stream=width,height:format=duration", "-of", "json", str(path)],
+        ["ffprobe", "-v", "error", "-show_entries",
+         "stream=codec_type,width,height:format=duration", "-of", "json", str(path)],
         capture_output=True, text=True, check=True,
     ).stdout
     d = json.loads(out)
-    s = d["streams"][0]
-    return {"width": int(s["width"]), "height": int(s["height"]), "duration": float(d["format"]["duration"])}
+    dur = float(d["format"]["duration"])
+    # file suara saja (VO) atau mp3 dengan gambar sampul: tidak ada video "asli"
+    v = next((s for s in d.get("streams", []) if s.get("codec_type") == "video" and s.get("width")), None)
+    if v is None or path.suffix.lower() in AUDIO_EXT:
+        return {"width": 0, "height": 0, "duration": dur, "audioOnly": True}
+    return {"width": int(v["width"]), "height": int(v["height"]), "duration": dur}
 
 
 def _run(cmd: list[str]) -> bool:
@@ -38,3 +44,18 @@ def prepare_audio(video: Path, job_dir: Path) -> dict:
         raise SystemExit("Gagal mengekstrak audio.")
     _run(base + ["-i", str(video), "-vn", "-ar", "16000", "-ac", "1", str(a16)])
     return info
+
+
+def detect_cuts(video: Path, threshold: float = 0.1, min_gap: float = 1.0) -> list[float]:
+    """Detik sambungan klip (jump cut / ganti take) di video mentah, lewat skor perubahan adegan ffmpeg."""
+    import re
+
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(video), "-vf",
+                        f"scale=270:480,select='gt(scene,{threshold})',showinfo", "-an", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    cuts: list[float] = []
+    for m in re.finditer(r"pts_time:([0-9.]+)", r.stderr):
+        t = round(float(m.group(1)), 2)
+        if t > 0.3 and (not cuts or t - cuts[-1] >= min_gap):
+            cuts.append(t)
+    return cuts
