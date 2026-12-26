@@ -1,3 +1,4 @@
+import type { AnimScene } from "./broll/anim";
 // Semua waktu dalam DETIK (bukan frame). Konversi ke frame dilakukan di komponen.
 
 export type Word = { w: string; s: number; e: number };
@@ -86,6 +87,14 @@ export type Broll =
       contain?: boolean; // true = gambar utuh (screenshot), false = isi penuh kartu
     })
   | (BrollBase & {
+      type: "anim"; // animasi ilustrasi sesuai ucapan (rumah terbakar, sekolah diperbaiki, cap disetujui, ...)
+      scene: AnimScene;
+      beats?: number[]; // detik aksi utama adegan
+      tags?: { at: number; text: string }[]; // pita teks yang berganti
+      texts?: Record<string, string>;
+      count?: number;
+    })
+  | (BrollBase & {
       type: "phone";
       src: string; // path di dalam public/, gambar atau video
       caption?: string;
@@ -137,7 +146,7 @@ export type KineticLine = {
 export type Cutaway = {
   start: number;
   end: number;
-  kind: "footage" | "kinetic" | "object" | "quote";
+  kind: "footage" | "kinetic" | "object" | "quote" | "logos" | "anim";
   in?: Transition;
   out?: Transition;
   // footage (berita, video, foto) — juga dipakai sebagai latar buram untuk kinetic/object
@@ -174,6 +183,17 @@ export type Cutaway = {
   cw?: number;
   ch?: number;
   side?: "left" | "right"; // posisi foto (default kiri, kutipan di kanan)
+  // logos: logo (partai/merek) berganti satu per satu di tengah layar
+  files?: string[]; // nama file logo di folder footage
+  logoSrcs?: string[]; // diisi pipeline
+  names?: string[]; // label kecil di bawah tiap logo (opsional)
+  times?: number[]; // detik tiap logo muncul (default: dibagi rata)
+  // anim: animasi ilustrasi layar penuh (lihat src/broll/anim.tsx)
+  scene?: AnimScene;
+  beats?: number[];
+  tags?: { at: number; text: string }[];
+  texts?: Record<string, string>;
+  count?: number;
 };
 
 export type RenderProps = {

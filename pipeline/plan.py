@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -12,12 +13,15 @@ BRANDS = {
     "pribadi": {"palette": "pas", "logo": None},
     "pas": {"palette": "pas", "logo": {"file": "input/footage/PAS NEWSROOM WHITE LOGO.png", "height": 125}},
 }
-CUTAWAY_KINDS = {"footage", "kinetic", "object", "quote"}
+CUTAWAY_KINDS = {"footage", "kinetic", "object", "quote", "logos", "anim"}
 TRANSITIONS = {"cut", "flash", "zoom", "whip", "glitch"}
 LINE_STYLES = {"big", "small", "script", "block", "highlight"}
 # Batas huruf per baris supaya teks tetap besar & di dalam bingkai/area aman (lihat TEXT_W di Cutaway.tsx)
 LINE_MAX_CHARS = {"block": 9, "big": 14, "script": 16, "small": 24, "highlight": 14}
-BROLL_TYPES = {"stat", "checklist", "locations", "timeline", "warning", "compare", "statement", "icons", "phone", "photo"}
+BROLL_TYPES = {"stat", "checklist", "locations", "timeline", "warning", "compare", "statement", "icons", "phone", "photo", "anim"}
+ANIM_SCENES = {"house-fire-rebuild", "school-repair", "budget-stamp", "calendar", "truck-delivery", "factory", "house-wait"}
+ANIM_BEATS = {"house-fire-rebuild": 2, "school-repair": 2, "budget-stamp": 2, "calendar": 1, "truck-delivery": 1, "factory": 2, "house-wait": 0}
+ANIM_SFX = {"house-fire-rebuild": [("impact", 0.3), ("pop", 0.3)], "school-repair": [("tick", 0.3), ("ding", 0.3)], "budget-stamp": [("pop", 0.25), ("impact", 0.45)], "calendar": [("tick", 0.3)], "truck-delivery": [("pop", 0.3)], "factory": [("pop", 0.25), ("pop", 0.25)], "house-wait": []}
 
 
 class PlanError(Exception):
@@ -70,6 +74,27 @@ def resolve_icon(name: str, icons: set[str]) -> str:
     return "Sparkles"
 
 
+def _chk_anim(a: dict, w: str, warn: list[str]) -> None:
+    if a.get("scene") not in ANIM_SCENES:
+        raise PlanError(f"{w}: scene '{a.get('scene')}' tidak dikenal. Pilihan: {sorted(ANIM_SCENES)}")
+    need = ANIM_BEATS[a["scene"]]
+    if len(a.get("beats", []) or []) < need:
+        warn.append(f"{w}: scene '{a['scene']}' sebaiknya punya {need} beats (detik kata aksinya diucapkan) — sekarang pakai waktu bawaan")
+    for k, t in enumerate(a.get("beats", []) or []):
+        if not (a["start"] <= t < a["end"]):
+            warn.append(f"{w}: beats[{k}] {t} di luar durasi")
+    for t in a.get("tags", []) or []:
+        if len(t.get("text", "")) > 16:
+            warn.append(f"FRAME: {w}: tag '{t['text']}' > 16 huruf → bisa keluar frame; ringkas")
+
+
+def _anim_sfx(a: dict, add) -> None:
+    for (name, vol), t in zip(ANIM_SFX[a["scene"]], a.get("beats", []) or []):
+        add(name, t, vol)
+    for t in a.get("tags", []) or []:
+        add("pop", t["at"], 0.3)
+
+
 def validate(plan: dict, duration: float, icons: set[str]) -> list[str]:
     warn: list[str] = []
 
@@ -105,6 +130,8 @@ def validate(plan: dict, duration: float, icons: set[str]) -> list[str]:
             warn.append(f"broll[{i}] tumpang tindih dengan sebelumnya → awalnya digeser")
             b["start"] = broll[i - 1]["end"]
         chk_icon(b, f"broll[{i}]")
+        if b["type"] == "anim":
+            _chk_anim(b, f"broll[{i}] (anim)", warn)
         for it in b.get("items", []) if b["type"] == "icons" else []:
             chk_icon(it, f"broll[{i}].items")
     plan["broll"] = broll
@@ -144,6 +171,21 @@ def validate(plan: dict, duration: float, icons: set[str]) -> list[str]:
                 warn.append(f"FRAME: {w}: kutipan {len(c['quote'])} huruf > 110 → huruf mengecil; ringkas kutipannya")
             if c["end"] - c["start"] < 2.0:
                 warn.append(f"{w}: kutipan < 2 detik, susah terbaca")
+        if c["kind"] == "logos":
+            fs = c.get("files") or []
+            if len(fs) < 2:
+                raise PlanError(f"{w}: logos butuh 'files' (minimal 2 logo)")
+            if c.get("times") and len(c["times"]) != len(fs):
+                raise PlanError(f"{w}: jumlah 'times' harus sama dengan jumlah 'files'")
+            if c.get("names") and len(c["names"]) != len(fs):
+                raise PlanError(f"{w}: jumlah 'names' harus sama dengan jumlah 'files'")
+            if (c["end"] - c["start"]) / len(fs) < 0.25:
+                warn.append(f"{w}: {len(fs)} logo dalam {c['end'] - c['start']:.1f} dtk — terlalu cepat (< 0.25 dtk per logo)")
+            for ln in c.get("lines", []) or []:
+                if len(ln.get("text", "")) > 22:
+                    warn.append(f"FRAME: {w}: baris '{ln['text']}' terlalu panjang untuk logos (maks 22 huruf)")
+        if c["kind"] == "anim":
+            _chk_anim(c, w, warn)
         if c["kind"] == "kinetic" and not c.get("lines"):
             raise PlanError(f"{w}: kinetic butuh 'lines'")
         if c.get("lines"):
@@ -213,6 +255,10 @@ def _visual_events(plan: dict) -> list[tuple[float, str]]:
     for b in plan.get("broll", []):
         ev += [(b["start"], f"B-roll {b['type']}"), (b["end"], "B-roll selesai")]
         ev += [(t, "item muncul") for t in b.get("times", []) or []]
+    for x in plan.get("broll", []) + plan.get("cutaways", []):
+        if x.get("type") == "anim" or x.get("kind") == "anim":
+            ev += [(t, "aksi animasi") for t in x.get("beats", []) or []]
+            ev += [(t["at"], "tag animasi") for t in x.get("tags", []) or []]
     for h in plan.get("headlines", []):
         ev.append((h["start"], "headline"))
     for z in plan.get("emphasis", []):
@@ -303,6 +349,8 @@ def sfx_cues(plan: dict, has_number_riser: bool = True) -> list[dict]:
         elif t == "timeline":
             for i in range(len(b["stages"])):
                 add("pop", s + (i * 5) / FPS + 0.1, 0.25)
+        elif t == "anim":
+            _anim_sfx(b, add)
 
     # hook: dentuman di frame pertama bila video dibuka dengan grafik
     if any(x["start"] < 0.3 for x in plan.get("cutaways", []) + plan.get("headlines", [])):
@@ -325,6 +373,13 @@ def sfx_cues(plan: dict, has_number_riser: bool = True) -> list[dict]:
             add("pop", c["start"] + 0.35, 0.25)
             if c.get("name"):
                 add("pop", c["start"] + 0.75, 0.2)
+        elif c["kind"] == "anim":
+            _anim_sfx(c, add)
+        elif c["kind"] == "logos":
+            n = len(c["files"])
+            ts = c.get("times") or [c["start"] + 0.3 + k * (c["end"] - c["start"] - 0.5) / n for k in range(n)]
+            for k, t in enumerate(ts):
+                add("pop", t, 0.22 if k else 0.3)
         elif c["kind"] == "object":
             add("riser", c["start"] - 0.9, 0.15)
             add("ding", c["start"] + 0.45, 0.3)
@@ -446,6 +501,22 @@ def build_props(root: Path, job: str) -> tuple[dict, list[str]]:
             print(f"  hapus latar foto: {c['file']}") if not dst.exists() else None
             c["cw"], c["ch"] = matte.cutout(root, fdir / c["file"], dst, c.get("crop"))
             c["cutoutSrc"] = f"work/{job}/media/{dst.name}"
+    # logos: salin PNG logo apa adanya (transparansi tetap)
+    for c in plan.get("cutaways", []):
+        if c["kind"] == "logos":
+            import shutil
+
+            (jd / "media").mkdir(parents=True, exist_ok=True)
+            srcs = []
+            for f in c["files"]:
+                src = fdir / f
+                if not src.exists():
+                    raise PlanError(f"logos {c['start']} dtk: file '{f}' tidak ditemukan di {fdir}")
+                dst = jd / "media" / ("logo-" + re.sub(r"[^a-z0-9]+", "-", src.stem.lower()) + src.suffix.lower())
+                if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime:
+                    shutil.copyfile(src, dst)
+                srcs.append(f"work/{job}/media/{dst.name}")
+            c["logoSrcs"] = srcs
     backgrounds, bg_warns = stock.resolve(root, job, bgs)
     warnings += bg_warns
     # screenshot (contain) harus terbaca: jangan ditimpa B-roll/headline

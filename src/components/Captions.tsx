@@ -45,7 +45,7 @@ export const Captions: React.FC<{ words: Word[]; broll: Broll[]; cutaways: Cutaw
   // saat cutaway: kinetic = teksnya sudah tampil besar → subtitle disembunyikan;
   // footage/objek = pembicara tidak tampil → subtitle turun ke bawah (di atas zona caption TikTok)
   const cw = cutaways.find((c) => t >= c.start && t < c.end);
-  if (cw?.kind === "kinetic" || cw?.kind === "quote" || cw?.lines?.length) return null; // teks besar sudah tampil
+  if (cw?.kind === "kinetic" || cw?.kind === "quote" || cw?.kind === "logos" || cw?.lines?.length) return null; // teks besar sudah tampil
   const top = cw ? Math.max(SAFE.bottom - 150, baseTop) : baseTop;
   const pop = spring({ frame: frame - Math.round(g.s * fps), fps, config: { damping: 14, stiffness: 220 }, durationInFrames: 8 });
 

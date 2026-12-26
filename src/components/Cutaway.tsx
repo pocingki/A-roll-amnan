@@ -4,6 +4,7 @@ import type { Cutaway as CW, KineticLine, Transition } from "../types";
 import { C, FONT, FONT_BLOCK, FONT_SCRIPT, SAFE, SHADOW, toneColor, txt } from "../theme";
 import { MotionBg } from "./Backgrounds";
 import { Icon } from "./Icon";
+import { AnimBody, animHeight } from "../broll/anim";
 
 const T_IN = 9; // frame transisi masuk
 const T_OUT = 7; // frame transisi keluar
@@ -359,6 +360,128 @@ const ObjectShot: React.FC<{ cw: CW }> = ({ cw }) => {
   );
 };
 
+// ---------- logo berganti satu per satu (mis. logo partai) ----------
+const Logos: React.FC<{ cw: CW }> = ({ cw }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const srcs = cw.logoSrcs ?? [];
+  const n = srcs.length;
+  const len = (cw.end - cw.start) * fps;
+  const at = srcs.map((_, i) =>
+    cw.times?.[i] !== undefined ? Math.max(0, Math.round((cw.times[i] - cw.start) * fps)) : Math.round(9 + (i * (len - 15)) / Math.max(1, n)),
+  );
+  let cur = 0;
+  for (let i = 0; i < n; i++) if (frame >= at[i]) cur = i;
+  const since = frame - at[cur];
+  const lines = cw.lines ?? [];
+  const lineAt = lines.map((l, i) => (l.at !== undefined ? Math.max(0, Math.round((l.at - cw.start) * fps)) : 4 + i * 8));
+  const card = spring({ frame: frame - 2, fps, config: { damping: 13, stiffness: 140 } });
+  const bump = 1 + 0.06 * Math.exp(-since / 3) * (cur > 0 ? 1 : 0);
+  const CARD = 500;
+  return (
+    <AbsoluteFill>
+      <DarkStage cw={cw} glow="rgba(220,30,40,0.55)" />
+      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 46, marginTop: -40 }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", maxWidth: 760, height: 250, justifyContent: "flex-end" }}>
+            {lines.map((l, i) => (
+              <KLine key={i} l={l} appearF={lineAt[i]} />
+            ))}
+          </div>
+          <div
+            style={{
+              width: CARD,
+              height: CARD,
+              borderRadius: 48,
+              background: "#ffffff",
+              boxShadow: `0 0 0 10px ${C.neon}, 0 30px 80px rgba(0,0,0,0.7), 0 0 120px rgba(220,30,40,0.45)`,
+              position: "relative",
+              overflow: "hidden",
+              transform: `scale(${interpolate(card, [0, 1], [0.4, 1]) * bump}) rotate(${interpolate(card, [0, 1], [-8, 0])}deg)`,
+              opacity: Math.min(1, card * 1.5),
+            }}
+          >
+            {srcs.map((src, i) => {
+              if (i !== cur && i !== cur - 1) return null;
+              const t = frame - at[i];
+              if (t < 0) return null;
+              // logo lama keluar ke atas saat logo baru masuk dari bawah
+              const out = i === cur - 1 ? interpolate(since, [0, 5], [0, 1], { extrapolateRight: "clamp" }) : 0;
+              if (out >= 1) return null;
+              const pop = spring({ frame: t, fps, config: { damping: 12, stiffness: 200 } });
+              const y = i === cur ? interpolate(pop, [0, 1], [CARD * 0.7, 0]) : interpolate(out, [0, 1], [0, -CARD * 0.7]);
+              return (
+                <Img
+                  key={i}
+                  src={staticFile(src)}
+                  style={{
+                    position: "absolute",
+                    left: 55,
+                    top: 55,
+                    width: CARD - 110,
+                    height: CARD - 110,
+                    objectFit: "contain",
+                    transform: `translateY(${y}px) scale(${i === cur ? interpolate(pop, [0, 1], [0.7, 1]) : 1})`,
+                    opacity: i === cur ? Math.min(1, pop * 1.6) : 1 - out,
+                  }}
+                />
+              );
+            })}
+          </div>
+          <div style={{ display: "flex", gap: 14, alignItems: "center", height: 60 }}>
+            {cw.names?.[cur] ? (
+              <div style={{ fontFamily: FONT, fontWeight: 800, fontSize: 44, color: C.white, textShadow: SHADOW }}>{cw.names[cur]}</div>
+            ) : (
+              srcs.map((_, i) => (
+                <div
+                  key={i}
+                  style={{
+                    width: i === cur ? 38 : 14,
+                    height: 14,
+                    borderRadius: 7,
+                    background: i <= cur ? C.neon : "rgba(255,255,255,0.28)",
+                  }}
+                />
+              ))
+            )}
+          </div>
+        </div>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+// ---------- animasi ilustrasi layar penuh ----------
+const AnimShot: React.FC<{ cw: CW }> = ({ cw }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const lines = cw.lines ?? [];
+  const lineAt = lines.map((l, i) => (l.at !== undefined ? Math.max(0, Math.round((l.at - cw.start) * fps)) : 4 + i * 8));
+  const p = { scene: cw.scene!, start: cw.start, end: cw.end, beats: cw.beats, tags: cw.tags, texts: cw.texts, count: cw.count };
+  const h = animHeight(p);
+  const sc = Math.min((1080 - SAFE.left - SAFE.right) / 960, (lines.length ? 820 : 960) / h);
+  const drift = interpolate(frame, [0, (cw.end - cw.start) * fps], [1, 1.04]);
+  return (
+    <AbsoluteFill>
+      <DarkStage cw={cw} glow="rgba(220,30,40,0.45)" />
+      <AbsoluteFill style={{ alignItems: "center", justifyContent: "flex-start", paddingTop: lines.length ? 330 : 420, transform: `scale(${drift})` }}>
+        {lines.length ? (
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", maxWidth: 760, height: 190, justifyContent: "flex-end", marginBottom: 20 }}>
+            {lines.map((l, i) => (
+              <KLine key={i} l={l} appearF={lineAt[i]} />
+            ))}
+          </div>
+        ) : null}
+        <div style={{ width: 960 * sc, height: h * sc, position: "relative" }}>
+          <div style={{ position: "absolute", left: 0, top: 0, transform: `scale(${sc})`, transformOrigin: "top left" }}>
+            <AnimBody p={p} />
+          </div>
+        </div>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
 // ---------- transisi ----------
 const transitionStyle = (tr: Transition, p: number, seed: string): { style: React.CSSProperties; flash: number } => {
   // p: 0 = belum tampil, 1 = tampil penuh
@@ -642,6 +765,10 @@ export const CutawayScene: React.FC<{ cw: CW }> = ({ cw }) => {
       <Quote cw={cw} />
     ) : cw.kind === "object" ? (
       <ObjectShot cw={cw} />
+    ) : cw.kind === "logos" ? (
+      <Logos cw={cw} />
+    ) : cw.kind === "anim" ? (
+      <AnimShot cw={cw} />
     ) : (
       <>
         <Footage cw={cw} />

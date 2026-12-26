@@ -3,6 +3,7 @@ import { Easing, Img, OffthreadVideo, interpolate, spring, staticFile, useCurren
 import type { Broll } from "../types";
 import { C, toneColor, txt } from "../theme";
 import { Icon } from "../components/Icon";
+import { AnimBody } from "./anim";
 
 type Of<T extends Broll["type"]> = Extract<Broll, { type: T }>;
 
@@ -352,6 +353,8 @@ export const BrollBody: React.FC<{ b: Broll }> = ({ b }) => {
       return <Icons b={b} />;
     case "phone":
       return <Phone b={b} />;
+    case "anim":
+      return <AnimBody p={{ scene: b.scene, start: b.start, end: b.end, beats: b.beats, tags: b.tags, texts: b.texts, count: b.count, compact: true }} />;
     case "photo":
       return <Photo b={b} />;
   }

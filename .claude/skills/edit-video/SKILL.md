@@ -49,6 +49,13 @@ Rencana juga memuat `backgrounds` (footage user per bagian sesuai isi kalimat, a
 grafik), B-roll `photo` untuk tokoh yang dibahas, dan **`cutaways`** (potongan layar penuh:
 berita/footage, tipografi kinetik, objek) dengan transisi — pembicara tidak harus selalu tampil.
 
+**Standar: animasi ilustrasi sesuai ucapan (WAJIB).** Setiap kalimat yang menggambarkan
+kejadian/aksi (rumah terbakar → dibangun, sekolah diperbaiki, anggaran disetujui, truk mengirim,
+pabrik produksi, menunggu hasil, ...) diberi animasi `anim` (lihat reference.md) dengan `beats`
+tepat di kata aksinya. Momen utama layar penuh (cutaway `anim`), sisanya B-roll `anim` di atas
+kepala. Utamakan `anim` dibanding kartu ikon/angka biasa. Bila adegannya belum ada, buat adegan
+baru di `src/broll/anim.tsx` (+ `ANIM_SCENES/ANIM_BEATS/ANIM_SFX` di `pipeline/plan.py`).
+
 Cek: `python pipeline/run.py check --job <job>` — perbaiki sampai tanpa error dan tanpa
 peringatan `HOOK`/`RITME`/`RETENSI`/`FRAME` (perintah ini juga menyiapkan file footage). Peringatan ikon
 otomatis diganti; boleh dibiarkan atau ganti dengan nama yang lebih tepat.

@@ -125,6 +125,41 @@ penuh lain lalu kembali. Pembicara TIDAK harus selalu tampil.
   untuk hal negatif. `at` = detik kata itu diucapkan (words.json) → baris muncul tepat saat
   diucapkan. `frame: true` = bingkai sudut. Boleh `file` untuk latar buram.
   → Untuk hook, kalimat kunci, angka besar, pertanyaan retoris, punchline.
+- `anim`: **animasi ilustrasi sesuai ucapan** (layar penuh). Juga bisa sebagai B-roll
+  `{"type": "anim", ...}` di atas kepala (lebih kecil — pakai layar penuh untuk momen utama).
+  **Kalau kalimat menggambarkan kejadian/aksi yang ada adegannya, WAJIB pakai anim** (permintaan
+  user: "rumah terbakar → animasi rumah terbakar lalu dibangun"). `scene` + `beats` (detik
+  kata aksinya diucapkan, dari words.json) + `tags` (pita teks berganti, ≤ 16 huruf):
+  | scene | beats | isi |
+  |---|---|---|
+  | `house-fire-rebuild` | [terbakar, dibangun] | rumah → api + asap → runtuh → derek membangun → rumah jadi ✓ |
+  | `school-repair` | [diperbaiki, anak-anak] | sekolah jendela pecah → palu + percikan → kaca baru → anak masuk |
+  | `budget-stamp` | [angka, disetujui] | kertas anggaran, angka muncul, cap jatuh. `texts`: title, date, amount, sub, stamp |
+  | `calendar` | [mulai] | halaman kalender berganti 1..`count`. `texts.unit` (default "bulan") |
+  | `truck-delivery` | [tiba] | truk datang, muatan ikon keluar. `texts.icons` = "Tractor,Shovel,Sprout" (nama lucide) |
+  | `factory` | [pekerja1, pekerja2] | pabrik berasap, ban berjalan (sagu/produk), pekerja muncul |
+  | `house-wait` | – | rumah setengah jadi + perancah + jam pasir + "?" (menunggu hasil) |
+  Adegan baru: tambah di `src/broll/anim.tsx` + `ANIM_SCENES/ANIM_BEATS/ANIM_SFX` di `pipeline/plan.py`.
+  ```json
+  { "start": 12.75, "end": 20.4, "kind": "anim", "scene": "house-fire-rebuild", "in": "whip",
+    "beats": [16.18, 16.84], "tags": [ { "at": 14.24, "text": "578 rumah" }, { "at": 18.78, "text": "Rp300 miliar" } ] }
+  ```
+- `logos`: **logo berganti satu per satu** di kartu putih tengah layar (logo lama naik keluar,
+  logo baru masuk dari bawah + bunyi pop, titik penanda di bawahnya). Pakai saat kalimat menyebut
+  sekumpulan partai/merek/lembaga, mis. "partai yang menentukan siapa yang duduk" → logo partai
+  DPR bergantian. `files` = daftar file logo (PNG, boleh subfolder: `partai/pdip.png`),
+  `times` = detik tiap logo muncul (default dibagi rata; ≥ 0,25 dtk per logo, logo pertama
+  muncul ±0,3 dtk setelah start supaya kartu tidak kosong), `names` (opsional) = label di bawah
+  logo menggantikan titik, `lines` = teks di atas kartu (kata yang diucapkan, ≤ 22 huruf/baris).
+  Logo partai DPR 2024–2029 tersimpan di `input/footage/partai/` (pdip, golkar, gerindra,
+  nasdem, pkb, pks, pan, demokrat; sumber Wikipedia). Subtitle disembunyikan.
+  ```json
+  { "start": 42.75, "end": 47.8, "kind": "logos", "in": "whip",
+    "files": ["partai/pdip.png", "partai/golkar.png", "partai/gerindra.png"],
+    "times": [43.05, 44.5, 45.3],
+    "lines": [ { "text": "nanti partai", "style": "small", "at": 44.5 },
+               { "text": "yang memilih", "style": "highlight", "at": 45.3 } ] }
+  ```
 - `quote`: **foto tokoh + kutipan di sampingnya** — pakai setiap kali kalimat berbentuk
   "<tokoh> bilang / menyebut / menuduh / mengatakan ...". `file` = foto tokoh (wajah jelas,
   potret lebih bagus), `quote` = isi omongan diringkas ≤ 110 huruf (`*kata*` = blok highlight,

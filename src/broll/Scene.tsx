@@ -3,6 +3,7 @@ import { AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoCon
 import type { Broll } from "../types";
 import { C, FONT, SAFE, SHADOW } from "../theme";
 import { BrollBody } from "./bodies";
+import { animHeight } from "./anim";
 
 // Perkiraan tinggi asli (px) tiap grafik di bodies.tsx, untuk menghitung skala agar pas di area atas.
 const designHeight = (b: Broll): number => {
@@ -25,6 +26,8 @@ const designHeight = (b: Broll): number => {
       return Math.ceil(b.text.length / 18) * 115;
     case "phone":
       return 1080;
+    case "anim":
+      return animHeight({ ...b, compact: true });
     case "photo":
       return 620 + (b.label ? 50 : 0) + (b.caption ? 60 : 0);
   }

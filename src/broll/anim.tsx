@@ -1,0 +1,600 @@
+import React from "react";
+import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { C, FONT, SHADOW } from "../theme";
+import { Icon } from "../components/Icon";
+
+// Animasi ilustrasi (SVG) yang mengikuti ucapan. Kanvas desain 960 x 640.
+// Tiap adegan menerima `beats` (detik absolut: kapan aksi utama terjadi) dan `tags`
+// (pita teks yang berganti, mis. "578 rumah" lalu "Rp300 miliar").
+export type AnimScene = "house-fire-rebuild" | "school-repair" | "budget-stamp" | "calendar" | "truck-delivery" | "factory" | "house-wait";
+export const ANIM_SCENES: AnimScene[] = ["house-fire-rebuild", "school-repair", "budget-stamp", "calendar", "truck-delivery", "factory", "house-wait"];
+
+export type AnimProps = {
+  scene: AnimScene;
+  start: number; // detik mulai adegan (start B-roll/cutaway)
+  end: number;
+  beats?: number[];
+  tags?: { at: number; text: string }[];
+  texts?: Record<string, string>;
+  count?: number;
+  compact?: boolean; // B-roll di atas kepala: pita teks ditumpuk di dalam kanvas (gambar lebih besar)
+};
+
+export const ANIM_W = 960;
+export const ANIM_H = 640;
+
+const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+
+const useT = (start: number) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const at = (sec: number | undefined, fallback: number) => (sec === undefined ? fallback : Math.round((sec - start) * fps));
+  const sp = (f0: number, damping = 12, stiffness = 160) => spring({ frame: frame - f0, fps, config: { damping, stiffness } });
+  return { frame, fps, at, sp };
+};
+
+// ---------- bahan gambar ----------
+const ROOF = "#8b1d22";
+const WALL = "#e9e2d4";
+const WALL_DARK = "#2a2522";
+const GLASS = "#9fd3ff";
+
+const Flame: React.FC<{ x: number; y: number; s: number; seed: number; frame: number }> = ({ x, y, s, seed, frame }) => {
+  const w = 1 + Math.sin(frame / 2.3 + seed * 1.7) * 0.12;
+  const h = 1 + Math.sin(frame / 1.7 + seed) * 0.18;
+  const sway = Math.sin(frame / 3 + seed * 2) * 8;
+  return (
+    <g transform={`translate(${x},${y}) scale(${s * w},${s * h})`}>
+      <path d={`M0,0 C-46,-30 -40,-80 ${-8 + sway},-150 C10,-100 44,-70 46,-34 C48,-12 30,0 0,0 Z`} fill="#ff4d1f" opacity={0.95} />
+      <path d={`M0,0 C-24,-20 -22,-56 ${-2 + sway * 0.6},-100 C10,-66 26,-44 26,-22 C26,-8 16,0 0,0 Z`} fill="#ffb21f" />
+      <path d={`M0,0 C-10,-10 -10,-30 ${sway * 0.3},-52 C8,-34 12,-20 12,-10 C12,-4 6,0 0,0 Z`} fill="#fff3a0" />
+    </g>
+  );
+};
+
+const Smoke: React.FC<{ x: number; y: number; frame: number; amount: number }> = ({ x, y, frame, amount }) => (
+  <g opacity={amount}>
+    {Array.from({ length: 7 }).map((_, i) => {
+      const life = ((frame + i * 9) % 60) / 60;
+      const dx = Math.sin(i * 2.1 + frame / 20) * 40 + (i - 3) * 22;
+      return <circle key={i} cx={x + dx} cy={y - life * 260} r={30 + life * 50} fill="#3b3b3b" opacity={(1 - life) * 0.55} />;
+    })}
+  </g>
+);
+
+const Sparks: React.FC<{ x: number; y: number; frame: number; on: number }> = ({ x, y, frame, on }) => (
+  <g opacity={on}>
+    {Array.from({ length: 8 }).map((_, i) => {
+      const a = (i / 8) * Math.PI * 2 + frame / 6;
+      const r = 26 + ((frame * 3 + i * 11) % 30);
+      return <circle key={i} cx={x + Math.cos(a) * r} cy={y + Math.sin(a) * r} r={4} fill="#ffd84a" />;
+    })}
+  </g>
+);
+
+// rumah: dinding dibangun dari bawah (build 0..1), atap jatuh (roof 0..1)
+const House: React.FC<{ x: number; y: number; w: number; h: number; build: number; roof: number; char: number; lights: number; sink?: number }> = ({
+  x,
+  y,
+  w,
+  h,
+  build,
+  roof,
+  char,
+  lights,
+  sink = 0,
+}) => {
+  const rows = 7;
+  const rowH = h / rows;
+  const wallCol = char > 0 ? mix(WALL, WALL_DARK, char) : WALL;
+  const roofCol = char > 0 ? mix(ROOF, "#1b1412", char) : ROOF;
+  return (
+    <g transform={`translate(0, ${sink * h * 0.9}) `} opacity={1 - sink * 0.9}>
+      {Array.from({ length: rows }).map((_, r) => {
+        const k = r / rows;
+        const on = interpolate(build, [k, k + 1 / rows], [0, 1], clamp);
+        if (on <= 0) return null;
+        const ry = y + h - (r + 1) * rowH;
+        return (
+          <g key={r} opacity={on} transform={`translate(0, ${(1 - on) * -40})`}>
+            <rect x={x} y={ry} width={w} height={rowH + 1} fill={wallCol} />
+            {Array.from({ length: 6 }).map((_, c) => (
+              <line key={c} x1={x + ((c + (r % 2) * 0.5) * w) / 6} y1={ry} x2={x + ((c + (r % 2) * 0.5) * w) / 6} y2={ry + rowH} stroke="rgba(0,0,0,0.12)" strokeWidth={2} />
+            ))}
+            <line x1={x} y1={ry} x2={x + w} y2={ry} stroke="rgba(0,0,0,0.12)" strokeWidth={2} />
+          </g>
+        );
+      })}
+      {build > 0.95 ? (
+        <g>
+          <rect x={x + w * 0.42} y={y + h * 0.48} width={w * 0.16} height={h * 0.52} rx={6} fill={char > 0.3 ? "#120e0c" : "#6b3b22"} />
+          {[0.12, 0.7].map((fx, i) => (
+            <g key={i}>
+              <rect x={x + w * fx} y={y + h * 0.28} width={w * 0.18} height={h * 0.26} rx={6} fill={char > 0.3 ? "#100c0a" : lights > 0 ? mix("#33424d", "#ffd877", lights) : "#33424d"} />
+              <line x1={x + w * (fx + 0.09)} y1={y + h * 0.28} x2={x + w * (fx + 0.09)} y2={y + h * 0.54} stroke={wallCol} strokeWidth={5} />
+            </g>
+          ))}
+        </g>
+      ) : null}
+      {roof > 0 ? (
+        <polygon
+          points={`${x - 30},${y} ${x + w / 2},${y - h * 0.62} ${x + w + 30},${y}`}
+          fill={roofCol}
+          transform={`translate(0, ${(1 - roof) * -260})`}
+          opacity={Math.min(1, roof * 2)}
+        />
+      ) : null}
+    </g>
+  );
+};
+
+const Person: React.FC<{ x: number; y: number; s?: number; color?: string; bob?: number }> = ({ x, y, s = 1, color = "#f2f2f2", bob = 0 }) => (
+  <g transform={`translate(${x}, ${y + bob}) scale(${s})`}>
+    <circle cx={0} cy={-92} r={20} fill="#e0b08a" />
+    <rect x={-22} y={-70} width={44} height={56} rx={16} fill={color} />
+    <rect x={-18} y={-18} width={14} height={18} rx={5} fill="#2b2b2b" />
+    <rect x={4} y={-18} width={14} height={18} rx={5} fill="#2b2b2b" />
+  </g>
+);
+
+const Ground: React.FC<{ y?: number }> = ({ y = 560 }) => (
+  <g>
+    <ellipse cx={480} cy={y + 8} rx={420} ry={26} fill="rgba(255,255,255,0.07)" />
+    <line x1={70} y1={y} x2={890} y2={y} stroke="rgba(255,255,255,0.25)" strokeWidth={4} strokeLinecap="round" />
+  </g>
+);
+
+function mix(a: string, b: string, t: number) {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [r1, g1, b1] = p(a);
+  const [r2, g2, b2] = p(b);
+  const m = (u: number, v: number) => Math.round(u + (v - u) * Math.max(0, Math.min(1, t)));
+  return `rgb(${m(r1, r2)},${m(g1, g2)},${m(b1, b2)})`;
+}
+
+// ---------- adegan ----------
+const HouseFireRebuild: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const fire = at(p.beats?.[0], 30);
+  const rebuild = at(p.beats?.[1], 70);
+  const pop = sp(0);
+  const burning = interpolate(frame, [fire, fire + 10], [0, 1], clamp) * interpolate(frame, [rebuild, rebuild + 8], [1, 0], clamp);
+  const char = interpolate(frame, [fire, fire + 18], [0, 1], clamp);
+  const sink = interpolate(frame, [rebuild + 4, rebuild + 14], [0, 1], { ...clamp, easing: Easing.in(Easing.quad) });
+  const build = interpolate(frame, [rebuild + 14, rebuild + 42], [0, 1], clamp);
+  const roof = interpolate(frame, [rebuild + 42, rebuild + 52], [0, 1], { ...clamp, easing: Easing.bounce });
+  const lights = interpolate(frame, [rebuild + 54, rebuild + 62], [0, 1], clamp);
+  const check = sp(rebuild + 60, 10);
+  const shake = burning > 0.5 ? Math.sin(frame * 1.3) * 2 : 0;
+  return (
+    <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ overflow: "visible" }}>
+      <Ground />
+      <Smoke x={480} y={250} frame={frame} amount={burning} />
+      <g transform={`translate(${480 + shake}, 560) scale(${pop}) translate(-480,-560)`}>
+        {frame < rebuild + 14 ? <House x={300} y={290} w={360} h={270} build={1} roof={1} char={char} lights={0} sink={sink} /> : null}
+        {frame >= rebuild + 14 ? <House x={300} y={290} w={360} h={270} build={build} roof={roof} char={0} lights={lights} /> : null}
+        {frame >= rebuild + 14 && build < 1 ? (
+          // derek kecil: balok naik
+          <g>
+            <line x1={720} y1={560} x2={720} y2={150} stroke={C.neon} strokeWidth={10} />
+            <line x1={720} y1={160} x2={440} y2={160} stroke={C.neon} strokeWidth={10} />
+            <line x1={480 + Math.sin(frame / 5) * 30} y1={160} x2={480 + Math.sin(frame / 5) * 30} y2={230} stroke="#ddd" strokeWidth={3} />
+            <rect x={455 + Math.sin(frame / 5) * 30} y={230} width={50} height={26} fill={WALL} />
+          </g>
+        ) : null}
+      </g>
+      {burning > 0
+        ? [
+            [340, 330, 1.2],
+            [430, 300, 1.6],
+            [530, 290, 1.8],
+            [620, 330, 1.3],
+            [480, 420, 1.0],
+            [380, 470, 0.9],
+            [590, 460, 1.0],
+          ].map(([x, y, s], i) => <Flame key={i} x={x} y={y} s={s * burning * 0.9} seed={i} frame={frame} />)
+        : null}
+      {check > 0 ? (
+        <g transform={`translate(700, 300) scale(${check})`}>
+          <circle r={46} fill={C.neon} />
+          <path d="M-20,2 L-5,18 L22,-14" stroke="#fff" strokeWidth={10} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      ) : null}
+    </svg>
+  );
+};
+
+const SchoolRepair: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const repair = at(p.beats?.[0], 30);
+  const kids = at(p.beats?.[1], 80);
+  const pop = sp(0);
+  const wins = [0, 1, 2, 3, 4, 5];
+  return (
+    <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ overflow: "visible" }}>
+      <Ground />
+      <g transform={`translate(480,560) scale(${pop}) translate(-480,-560)`}>
+        {/* tiang bendera */}
+        <line x1={480} y1={170} x2={480} y2={60} stroke="#ddd" strokeWidth={5} />
+        <rect x={482} y={62} width={70} height={22} fill="#e5262f" />
+        <rect x={482} y={84} width={70} height={22} fill="#fff" />
+        <polygon points="160,250 480,170 800,250" fill={ROOF} />
+        <rect x={180} y={250} width={600} height={310} fill={WALL} />
+        <rect x={180} y={250} width={600} height={34} fill="#cfc6b4" />
+        <text x={480} y={275} textAnchor="middle" fontFamily={FONT} fontWeight={800} fontSize={24} fill="#5a4a3a">
+          SEKOLAH
+        </text>
+        {wins.map((i) => {
+          const col = i % 3;
+          const row = Math.floor(i / 3);
+          const wx = 220 + col * 200 + (col === 1 ? 0 : 0);
+          const wy = 310 + row * 120;
+          const fixed = interpolate(frame, [repair + 10 + i * 6, repair + 16 + i * 6], [0, 1], clamp);
+          if (col === 1 && row === 1) return null; // pintu
+          return (
+            <g key={i}>
+              <rect x={wx} y={wy} width={120} height={84} rx={6} fill={mix("#2b2f33", GLASS, fixed)} stroke="#8a7c68" strokeWidth={6} />
+              <polyline points={`${wx + 20},${wy + 10} ${wx + 55},${wy + 45} ${wx + 40},${wy + 60} ${wx + 90},${wy + 80}`} stroke="#ddd" strokeWidth={3} fill="none" opacity={1 - fixed} />
+              <line x1={wx + 60} y1={wy} x2={wx + 60} y2={wy + 84} stroke="#8a7c68" strokeWidth={4} />
+              {fixed > 0.5 ? <rect x={wx + 10} y={wy + 8} width={14} height={40} fill="#fff" opacity={0.5} transform={`skewX(-15)`} /> : null}
+            </g>
+          );
+        })}
+        {/* pintu */}
+        {(() => {
+          const open = interpolate(frame, [kids, kids + 10], [0, 1], clamp);
+          return (
+            <g>
+              <rect x={430} y={430} width={100} height={130} fill="#2a1a10" />
+              <rect x={430} y={430} width={100 * (1 - open * 0.75)} height={130} fill="#7a4a2a" />
+            </g>
+          );
+        })()}
+      </g>
+      {/* palu memperbaiki */}
+      {frame >= repair && frame < repair + 60
+        ? (() => {
+            const k = Math.floor((frame - repair) / 10);
+            const wx = 280 + (k % 3) * 200;
+            const wy = 330 + (k >= 3 ? 120 : 0);
+            const swing = Math.sin((frame - repair) * 0.9) * 35;
+            return (
+              <g>
+                <g transform={`translate(${wx + 90}, ${wy - 20}) rotate(${-30 + swing})`}>
+                  <rect x={-6} y={0} width={12} height={90} rx={4} fill="#a06a3a" />
+                  <rect x={-28} y={-12} width={56} height={26} rx={5} fill="#9aa3ab" />
+                </g>
+                <Sparks x={wx + 70} y={wy + 30} frame={frame} on={0.9} />
+              </g>
+            );
+          })()
+        : null}
+      {/* anak-anak berjalan masuk */}
+      {[0, 1, 2].map((i) => {
+        const t = frame - kids - i * 6;
+        if (t < 0) return null;
+        const x = interpolate(t, [0, 40], [60 + i * 70, 400 + i * 60], { ...clamp, easing: Easing.out(Easing.quad) });
+        const fade = interpolate(t, [36, 50], [1, 0.0], clamp);
+        return (
+          <g key={i} opacity={fade}>
+            <Person x={x} y={560} s={0.9} color={i === 1 ? C.neon : "#ffffff"} bob={Math.abs(Math.sin(t / 3)) * -8} />
+            <rect x={x - 30} y={490 + Math.abs(Math.sin(t / 3)) * -8} width={14} height={34} rx={5} fill="#3b6ea8" />
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+const BudgetStamp: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const amountF = at(p.beats?.[0], 20);
+  const stampF = at(p.beats?.[1], 60);
+  const paper = sp(0, 14);
+  const amount = sp(amountF, 10);
+  const st = interpolate(frame, [stampF - 6, stampF], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
+  const hit = frame >= stampF ? Math.exp(-(frame - stampF) / 4) : 0;
+  const t = p.texts ?? {};
+  return (
+    <div style={{ position: "relative", width: ANIM_W, height: ANIM_H, fontFamily: FONT }}>
+      <div
+        style={{
+          position: "absolute",
+          left: 250,
+          top: 30,
+          width: 460,
+          height: 580,
+          background: "#fbfaf6",
+          borderRadius: 18,
+          boxShadow: "0 30px 70px rgba(0,0,0,0.6)",
+          transform: `translateY(${interpolate(paper, [0, 1], [200, 0]) + hit * 12}px) rotate(${-3 + hit * 1.5}deg) scale(${paper})`,
+          padding: "46px 44px",
+          boxSizing: "border-box",
+        }}
+      >
+        <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: 3, color: "#666" }}>{t.title ?? "ANGGARAN"}</div>
+        {t.date ? <div style={{ fontSize: 30, fontWeight: 700, color: "#333", marginTop: 10 }}>{t.date}</div> : null}
+        <div style={{ height: 3, background: "#ddd", margin: "26px 0" }} />
+        <div style={{ fontSize: Math.min(76, Math.floor(372 / Math.max(1, (t.amount ?? "").length * 0.56))), fontWeight: 900, color: "#111", lineHeight: 1, opacity: amount, transform: `scale(${interpolate(amount, [0, 1], [0.6, 1])})`, transformOrigin: "left center", whiteSpace: "nowrap" }}>
+          {t.amount ?? ""}
+        </div>
+        {t.sub ? <div style={{ fontSize: 30, fontWeight: 700, color: "#555", marginTop: 14, opacity: amount }}>{t.sub}</div> : null}
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} style={{ height: 14, borderRadius: 7, background: "#e6e3dc", marginTop: i ? 20 : 40, width: `${90 - (i % 3) * 18}%` }} />
+        ))}
+      </div>
+      {st > 0 ? (
+        <div
+          style={{
+            position: "absolute",
+            left: 300,
+            top: 330,
+            width: 380,
+            textAlign: "center",
+            padding: "16px 0",
+            border: `9px solid ${C.neon}`,
+            borderRadius: 18,
+            color: C.neon,
+            fontSize: 64,
+            fontWeight: 900,
+            letterSpacing: 4,
+            opacity: st,
+            transform: `rotate(-12deg) scale(${interpolate(st, [0, 1], [3, 1]) + hit * 0.06})`,
+            mixBlendMode: "multiply",
+            background: "rgba(255,255,255,0.0)",
+          }}
+        >
+          {t.stamp ?? "DISETUJUI"}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+const Calendar: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, fps, at, sp } = useT(p.start);
+  const n = p.count ?? 6;
+  const f0 = at(p.beats?.[0], 8);
+  const total = Math.round((p.end - p.start) * fps) - 12;
+  const step = Math.max(4, (total - f0) / n);
+  const idx = Math.max(1, Math.min(n, 1 + Math.floor((frame - f0) / step)));
+  const flip = ((frame - f0) % step) / step;
+  const pop = sp(0);
+  const label = p.texts?.unit ?? "bulan";
+  return (
+    <div style={{ position: "relative", width: ANIM_W, height: ANIM_H, fontFamily: FONT, display: "flex", justifyContent: "center", alignItems: "center", perspective: 1200 }}>
+      <div style={{ position: "relative", width: 420, height: 470, transform: `scale(${pop})` }}>
+        <div style={{ position: "absolute", inset: 0, background: "#fbfaf6", borderRadius: 30, boxShadow: "0 30px 70px rgba(0,0,0,0.6)", overflow: "hidden" }}>
+          <div style={{ height: 110, background: C.neon }} />
+          <div style={{ position: "absolute", top: 110, left: 0, right: 0, bottom: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ fontSize: 230, fontWeight: 900, color: "#111", lineHeight: 1 }}>{idx}</div>
+            <div style={{ fontSize: 52, fontWeight: 800, color: "#555" }}>{label}</div>
+          </div>
+        </div>
+        {frame > f0 && idx < n ? (
+          <div
+            style={{
+              position: "absolute",
+              top: 110,
+              left: 0,
+              right: 0,
+              height: 360,
+              background: "#efece4",
+              borderRadius: "0 0 30px 30px",
+              transformOrigin: "top center",
+              transform: `rotateX(${flip * 100}deg)`,
+              opacity: 1 - flip,
+            }}
+          />
+        ) : null}
+        {[110, 300].map((x) => (
+          <div key={x} style={{ position: "absolute", top: -26, left: x, width: 26, height: 70, borderRadius: 13, background: "#ccc", boxShadow: "0 4px 8px rgba(0,0,0,0.4)" }} />
+        ))}
+      </div>
+    </div>
+  );
+};
+
+const TruckDelivery: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const arrive = at(p.beats?.[0], 30);
+  const x = interpolate(frame, [0, arrive], [-520, 230], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const moving = frame < arrive;
+  const wheel = moving ? frame * 18 : arrive * 18;
+  const icons = (p.texts?.icons ?? "Tractor,Shovel,Sprout").split(",");
+  return (
+    <div style={{ position: "relative", width: ANIM_W, height: ANIM_H }}>
+      <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+        <line x1={0} y1={560} x2={960} y2={560} stroke="rgba(255,255,255,0.3)" strokeWidth={5} />
+        {Array.from({ length: 8 }).map((_, i) => (
+          <rect key={i} x={((i * 140 - frame * (moving ? 14 : 0)) % 1120 + 1120) % 1120 - 80} y={590} width={70} height={8} fill="rgba(255,255,255,0.25)" />
+        ))}
+        <g transform={`translate(${x}, 0)`}>
+          {moving
+            ? Array.from({ length: 4 }).map((_, i) => <circle key={i} cx={-30 - i * 40} cy={540 - i * 6} r={18 + i * 6} fill="rgba(200,190,170,0.25)" />)
+            : null}
+          <rect x={0} y={330} width={330} height={200} rx={12} fill="#f1efe9" />
+          <rect x={0} y={330} width={330} height={36} rx={12} fill={C.neon} />
+          <path d="M330,400 L420,400 L470,460 L470,530 L330,530 Z" fill={C.neon} />
+          <path d="M345,412 L412,412 L450,458 L345,458 Z" fill={GLASS} />
+          {[70, 260, 410].map((cx) => (
+            <g key={cx} transform={`translate(${cx}, 540) rotate(${wheel})`}>
+              <circle r={36} fill="#1d1d1d" />
+              <circle r={14} fill="#9aa3ab" />
+              <rect x={-3} y={-30} width={6} height={22} fill="#555" />
+            </g>
+          ))}
+        </g>
+      </svg>
+      {icons.map((ic, i) => {
+        const a = sp(arrive + 4 + i * 6, 9);
+        if (a <= 0) return null;
+        return (
+          <div
+            key={i}
+            style={{
+              position: "absolute",
+              left: 230 + 20 + i * 110,
+              top: 330 - 130,
+              width: 100,
+              height: 100,
+              borderRadius: 22,
+              background: "#1c1c1c",
+              border: `4px solid ${C.neon}`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              transform: `translateY(${interpolate(a, [0, 1], [140, 0])}px) scale(${a})`,
+            }}
+          >
+            <Icon name={ic.trim()} size={60} color={C.white} />
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+const Factory: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const pop = sp(0);
+  const w1 = at(p.beats?.[0], 10);
+  const w2 = at(p.beats?.[1], 30);
+  return (
+    <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ overflow: "visible" }}>
+      <Smoke x={290} y={120} frame={frame} amount={0.7} />
+      <g transform={`translate(480,560) scale(${pop}) translate(-480,-560)`}>
+        <rect x={250} y={60} width={60} height={200} fill="#6d6d6d" />
+        <path d="M120,420 L120,230 L250,170 L250,230 L380,170 L380,230 L510,170 L510,230 L640,170 L640,420 Z" fill="#cfc8ba" />
+        <path d="M120,230 L250,170 L250,230 L380,170 L380,230 L510,170 L510,230 L640,170" stroke={C.neon} strokeWidth={10} fill="none" />
+        {[170, 300, 430, 560].map((x) => (
+          <rect key={x} x={x} y={280} width={60} height={60} rx={6} fill={mix("#33424d", "#ffd877", 0.6 + Math.sin(frame / 8 + x) * 0.2)} />
+        ))}
+        {/* ban berjalan */}
+        <rect x={100} y={470} width={760} height={26} rx={13} fill="#3a3a3a" />
+        {Array.from({ length: 9 }).map((_, i) => (
+          <circle key={i} cx={120 + i * 90} cy={483} r={9} fill="#777" />
+        ))}
+        {Array.from({ length: 6 }).map((_, i) => {
+          const bx = ((i * 150 + frame * 4) % 900) + 60;
+          if (bx > 820) return null;
+          return <rect key={i} x={bx} y={430} width={80} height={40} rx={10} fill={i % 2 ? "#d9a7a0" : "#e8c3b5"} stroke="#b98a7e" strokeWidth={3} />;
+        })}
+      </g>
+      {[
+        [200, w1],
+        [380, w1 + 5],
+        [600, w2],
+        [770, w2 + 5],
+      ].map(([x, f0], i) => {
+        const a = sp(f0, 10);
+        if (a <= 0) return null;
+        return (
+          <g key={i} opacity={a} transform={`translate(0, ${(1 - a) * 60})`}>
+            <Person x={x} y={560} s={0.95} color={i < 2 ? C.neon : "#ffffff"} bob={Math.sin(frame / 5 + i) * 3} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+const HouseWait: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, sp } = useT(p.start);
+  const pop = sp(0);
+  const q = sp(12, 8);
+  const turn = (Math.floor(frame / 30) * 180 + interpolate(frame % 30, [20, 30], [0, 180], clamp)) % 360;
+  return (
+    <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ overflow: "visible" }}>
+      <Ground />
+      <g transform={`translate(400,560) scale(${pop}) translate(-400,-560)`}>
+        <House x={220} y={300} w={340} h={260} build={0.55} roof={0} char={0} lights={0} />
+        {/* perancah */}
+        {[200, 380, 580].map((x) => (
+          <line key={x} x1={x} y1={560} x2={x} y2={250} stroke="#c9a46a" strokeWidth={8} />
+        ))}
+        {[300, 400].map((y) => (
+          <line key={y} x1={190} y1={y} x2={590} y2={y} stroke="#c9a46a" strokeWidth={7} />
+        ))}
+      </g>
+      <g transform={`translate(760, 330) rotate(${turn}) scale(${pop})`}>
+        <path d="M-50,-80 L50,-80 L8,0 L50,80 L-50,80 L-8,0 Z" fill="none" stroke="#fff" strokeWidth={8} strokeLinejoin="round" />
+        <path d={`M-34,-70 L34,-70 L0,-8 Z`} fill={C.neon} opacity={0.9} />
+        <path d={`M-30,70 L30,70 L0,30 Z`} fill={C.neon} opacity={0.9} />
+      </g>
+      <text x={400} y={200 - Math.abs(Math.sin(frame / 7)) * 20} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={170} fill={C.neon} opacity={q} style={{ filter: "drop-shadow(0 0 20px rgba(0,0,0,0.6))" }}>
+        ?
+      </text>
+    </svg>
+  );
+};
+
+// pita teks di bawah adegan (berganti sesuai `tags`)
+const Tags: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const tags = p.tags ?? [];
+  let cur = -1;
+  tags.forEach((t, i) => {
+    if (frame >= Math.round((t.at - p.start) * fps)) cur = i;
+  });
+  if (cur < 0) return null;
+  const f0 = Math.round((tags[cur].at - p.start) * fps);
+  const a = spring({ frame: frame - f0, fps, config: { damping: 11, stiffness: 180 } });
+  return (
+    <div style={p.compact ? { position: "absolute", left: 0, right: 0, bottom: 0, display: "flex", justifyContent: "center" } : { display: "flex", justifyContent: "center", marginTop: 18, height: 110 }}>
+      <div
+        style={{
+          background: C.neon,
+          color: "#fff",
+          fontFamily: FONT,
+          fontWeight: 900,
+          fontSize: 78,
+          lineHeight: 1,
+          padding: "16px 40px",
+          borderRadius: 22,
+          textShadow: SHADOW,
+          whiteSpace: "nowrap",
+          transform: `scale(${interpolate(a, [0, 1], [0.5, 1])})`,
+          opacity: Math.min(1, a * 1.5),
+          boxShadow: "0 18px 40px rgba(0,0,0,0.45)",
+        }}
+      >
+        {tags[cur].text}
+      </div>
+    </div>
+  );
+};
+
+export const animHeight = (p: { tags?: unknown[]; compact?: boolean }) => ANIM_H + (p.tags?.length && !p.compact ? 128 : 0);
+
+export const AnimBody: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const s = (() => {
+    switch (p.scene) {
+      case "house-fire-rebuild":
+        return <HouseFireRebuild p={p} />;
+      case "school-repair":
+        return <SchoolRepair p={p} />;
+      case "budget-stamp":
+        return <BudgetStamp p={p} />;
+      case "calendar":
+        return <Calendar p={p} />;
+      case "truck-delivery":
+        return <TruckDelivery p={p} />;
+      case "factory":
+        return <Factory p={p} />;
+      case "house-wait":
+        return <HouseWait p={p} />;
+    }
+  })();
+  return (
+    <div style={{ width: ANIM_W, display: "flex", flexDirection: "column", alignItems: "center" }}>
+      <div style={{ width: ANIM_W, height: ANIM_H, position: "relative" }}>
+        {s}
+        {p.tags?.length && p.compact ? <Tags p={p} /> : null}
+      </div>
+      {p.tags?.length && !p.compact ? <Tags p={p} /> : null}
+    </div>
+  );
+};
+
