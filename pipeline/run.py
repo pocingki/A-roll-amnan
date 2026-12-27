@@ -67,7 +67,17 @@ def cmd_prepare(a: argparse.Namespace) -> None:
         raise SystemExit(f"Script tidak ditemukan: {script}")
     job = a.job or slug(video.stem)
     jd = WORK / job
+    jd.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
+    original = video
+    trimmed = 0.0
+    if not a.audio and not a.no_trim:
+        # hook: frame 0 harus wajah + suara langsung jalan → buang jeda diam di awal (sisakan 0,1 dtk)
+        lead = media.lead_silence(video)
+        if lead > 0.25:
+            trimmed = round(lead - 0.10, 2)
+            print(f"[0/3] Buang jeda diam di awal: {trimmed:.2f} dtk (salinan: public/work/{job}/source_trim.mp4)")
+            video = media.trim_start(video, jd, trimmed)
     print(f"[1/3] Audio suara  →  public/work/{job}/")
     info = media.prepare_audio(video, jd)
     print(f"[2/3] Timing kata ({'script + ' if script else ''}Whisper)")
@@ -78,12 +88,68 @@ def cmd_prepare(a: argparse.Namespace) -> None:
     else:
         print("[3/3] Potong badan dari latar (AI)")
         person = matte.run(ROOT, video, jd, info["duration"])
-    meta = {"job": job, "source": str(video), "script": str(script) if script else None, **info, **stats, "person": person}
+    sents = json.loads((jd / "sentences.json").read_text(encoding="utf-8")) if (jd / "sentences.json").exists() else []
+    first = sents[0]["text"] if sents else ""
+    meta = {"job": job, "source": str(video), "original": str(original), "trimStart": trimmed, "firstSentence": first,
+            "script": str(script) if script else None, **info, **stats, "person": person}
     (jd / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Selesai dalam {time.time() - t0:.0f} dtk. Durasi {info['duration']:.1f} dtk, {stats['sentences']} kalimat.")
     if script and stats["match"] < 0.6:
         print(f"PERINGATAN: hanya {stats['match']:.0%} kata script cocok dengan suara. Script mungkin beda dengan yang diucapkan.")
     print(f"Transkrip: public/work/{job}/transcript.txt")
+    _hook_report(meta)
+
+
+def _hook_report(meta: dict) -> None:
+    print(f"HOOK: dibuang di awal {meta.get('trimStart', 0.0):.2f} dtk | kalimat pertama: \"{meta.get('firstSentence', '')}\"")
+
+
+def frame0_check(job: str, video: Path) -> list[str]:
+    """Ekspor frame 0 sebagai PNG, lalu WARNING bila wajah tidak terdeteksi atau terlalu gelap."""
+    import cv2
+
+    png = OUTPUT / f"{job}_frame0.png"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-frames:v", "1", str(png)], check=True)
+    img = cv2.imread(str(png))
+    warns: list[str] = []
+    if img is None:
+        return [f"WARNING: frame 0 gagal dibaca ({png})"]
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    h, w = gray.shape
+    model = ROOT / "models" / "face_detection_yunet_2023mar.onnx"
+    if not model.exists():
+        import urllib.request
+
+        print("  mengunduh model deteksi wajah (230 KB, sekali saja)...")
+        model.parent.mkdir(exist_ok=True)
+        urllib.request.urlretrieve("https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx", model)
+    small = cv2.resize(img, (w // 2, h // 2))
+    det = cv2.FaceDetectorYN.create(str(model), "", (small.shape[1], small.shape[0]), score_threshold=0.6)
+    _, faces = det.detect(small)
+    if faces is not None and len(faces):
+        f = max(faces, key=lambda f: f[2] * f[3])
+        x, y, fw, fh = (max(0, int(v)) for v in f[:4])
+        face_lum = float(cv2.cvtColor(small[y:y + fh, x:x + fw], cv2.COLOR_BGR2GRAY).mean())
+        print(f"  frame 0: wajah terdeteksi ({fw * 2}x{fh * 2} px, yakin {f[-1]:.0%}), terang wajah {face_lum:.0f}/255")
+        if face_lum < 70:
+            warns.append(f"WARNING: wajah di frame 0 terlalu gelap (terang {face_lum:.0f}/255, minimal 70)")
+    else:
+        warns.append("WARNING: wajah tidak terdeteksi di frame 0")
+    mean = float(gray.mean())
+    if mean < 35:
+        warns.append(f"WARNING: frame 0 terlalu gelap (rata-rata {mean:.0f}/255)")
+    print(f"  frame 0: {png}")
+    for x in warns:
+        print("  ! " + x)
+    return warns
+
+
+def cmd_frame0(a: argparse.Namespace) -> None:
+    out = OUTPUT / f"{a.job}.mp4"
+    if not out.exists():
+        raise SystemExit(f"Belum ada {out} — render dulu.")
+    frame0_check(a.job, out)
+    _hook_report(json.loads((WORK / a.job / "meta.json").read_text(encoding="utf-8")))
 
 
 def cmd_footage(a: argparse.Namespace) -> None:
@@ -156,6 +222,8 @@ def cmd_render(a: argparse.Namespace) -> None:
                     "-movflags", "+faststart", str(out)], check=True)
     raw.unlink(missing_ok=True)
     print(f"Selesai dalam {time.time() - t0:.0f} dtk → {out}")
+    frame0_check(a.job, out)
+    _hook_report(json.loads((WORK / a.job / "meta.json").read_text(encoding="utf-8")))
 
 
 def cmd_preview(a: argparse.Namespace) -> None:
@@ -178,7 +246,8 @@ def main() -> None:
     s.add_argument("--script")
     s.add_argument("--job")
     s.add_argument("--model", default="small", help="model Whisper: tiny/base/small/medium")
-    for name in ("check", "render", "preview"):
+    s.add_argument("--no-trim", action="store_true", help="jangan buang jeda diam di awal video")
+    for name in ("check", "render", "preview", "frame0"):
         s = sub.add_parser(name)
         s.add_argument("--job", required=True)
         if name == "render":
@@ -191,7 +260,7 @@ def main() -> None:
     s.add_argument("--t", type=float, required=True)
     s.add_argument("--safe", action="store_true", help="tampilkan zona UI TikTok (merah)")
     a = p.parse_args()
-    {"setup": cmd_setup, "prepare": cmd_prepare, "footage": cmd_footage, "check": cmd_check, "still": cmd_still, "render": cmd_render, "preview": cmd_preview}[a.cmd](a)
+    {"setup": cmd_setup, "prepare": cmd_prepare, "footage": cmd_footage, "check": cmd_check, "still": cmd_still, "render": cmd_render, "preview": cmd_preview, "frame0": cmd_frame0}[a.cmd](a)
 
 
 if __name__ == "__main__":

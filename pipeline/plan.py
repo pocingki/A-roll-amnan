@@ -19,9 +19,9 @@ LINE_STYLES = {"big", "small", "script", "block", "highlight"}
 # Batas huruf per baris supaya teks tetap besar & di dalam bingkai/area aman (lihat TEXT_W di Cutaway.tsx)
 LINE_MAX_CHARS = {"block": 9, "big": 14, "script": 16, "small": 24, "highlight": 14}
 BROLL_TYPES = {"stat", "checklist", "locations", "timeline", "warning", "compare", "statement", "icons", "phone", "photo", "anim"}
-ANIM_SCENES = {"house-fire-rebuild", "school-repair", "budget-stamp", "calendar", "truck-delivery", "factory", "house-wait"}
-ANIM_BEATS = {"house-fire-rebuild": 2, "school-repair": 2, "budget-stamp": 2, "calendar": 1, "truck-delivery": 1, "factory": 2, "house-wait": 0}
-ANIM_SFX = {"house-fire-rebuild": [("impact", 0.3), ("pop", 0.3)], "school-repair": [("tick", 0.3), ("ding", 0.3)], "budget-stamp": [("pop", 0.25), ("impact", 0.45)], "calendar": [("tick", 0.3)], "truck-delivery": [("pop", 0.3)], "factory": [("pop", 0.25), ("pop", 0.25)], "house-wait": []}
+ANIM_SCENES = {"house-fire-rebuild", "school-repair", "budget-stamp", "calendar", "truck-delivery", "factory", "house-wait", "evidence-swap", "police-lineup", "evidence-missing", "court-gavel", "hold-promise"}
+ANIM_BEATS = {"house-fire-rebuild": 2, "school-repair": 2, "budget-stamp": 2, "calendar": 1, "truck-delivery": 1, "factory": 2, "house-wait": 0, "evidence-swap": 2, "police-lineup": 2, "evidence-missing": 2, "court-gavel": 1, "hold-promise": 2}
+ANIM_SFX = {"house-fire-rebuild": [("impact", 0.3), ("pop", 0.3)], "school-repair": [("tick", 0.3), ("ding", 0.3)], "budget-stamp": [("pop", 0.25), ("impact", 0.45)], "calendar": [("tick", 0.3)], "truck-delivery": [("pop", 0.3)], "factory": [("pop", 0.25), ("pop", 0.25)], "house-wait": [], "evidence-swap": [("whoosh", 0.35), ("pop", 0.3)], "police-lineup": [("pop", 0.3), ("whoosh", 0.3)], "evidence-missing": [("pop", 0.25), ("tick", 0.3)], "court-gavel": [("impact", 0.5)], "hold-promise": [("pop", 0.3), ("impact", 0.4)]}
 
 
 class PlanError(Exception):
@@ -270,31 +270,67 @@ def _visual_events(plan: dict) -> list[tuple[float, str]]:
     return sorted(ev)
 
 
-def hook_check(plan: dict, words: list[dict], duration: float) -> list[str]:
+HOOK_FACE_SEC = 3.0  # 0–3 dtk: wajah pembicara, tanpa intro/logo/layar gelap/grafik
+HOOK_MAX_WORDS = 8
+HOOK_ZOOM = {"start": 0.0, "end": 1.5, "from": 1.10, "scale": 1.0}  # punch-in 110% di frame 0 → 100% di 1,5 dtk
+
+
+def hook_words(text: str) -> list[str]:
+    return [w for w in re.sub(r"[*_]", " ", text).split() if w.strip(",.!?:;\"'")]
+
+
+def hook_rules(plan: dict, has_face: bool) -> None:
+    """Aturan wajib 3 detik pertama (talking head). Pelanggaran = PlanError."""
+    if not has_face:
+        return
+    h = plan.get("hook")
+    if not h or not str(h.get("text", "")).strip():
+        raise PlanError('HOOK: wajib ada "hook": {"text": "..."} — teks hook besar (maks 8 kata) dari frame 0 sampai detik 3')
+    n = len(hook_words(h["text"]))
+    if n > HOOK_MAX_WORDS:
+        raise PlanError(f"HOOK: teks hook {n} kata — maksimal {HOOK_MAX_WORDS} kata: '{h['text']}'")
+    bad = []
+    for kind, items in (("cutaway", plan.get("cutaways", [])), ("B-roll", plan.get("broll", [])),
+                        ("headline", plan.get("headlines", [])), ("pill", plan.get("pills", []) or [])):
+        for x in items:
+            if x["start"] < HOOK_FACE_SEC:
+                bad.append(f"{kind} {x['start']:.2f}")
+    st = plan.get("stepTracker")
+    if st and st["start"] < HOOK_FACE_SEC:
+        bad.append(f"stepTracker {st['start']:.2f}")
+    if bad:
+        raise PlanError(f"HOOK: 0–{HOOK_FACE_SEC:g} dtk harus wajah kamu (tanpa intro/logo/grafik) — geser ke >= {HOOK_FACE_SEC:g} dtk: " + ", ".join(bad))
+
+
+def hook_zoom(zooms: list[dict]) -> list[dict]:
+    """Punch-in hook (110% → 100% di 0–1,5 dtk), lalu tetap 100% sampai detik 3; zoom lain mulai setelahnya."""
+    z0 = dict(HOOK_ZOOM)
+    out = [z0]
+    for z in zooms:
+        if z["end"] <= HOOK_FACE_SEC:
+            continue
+        out.append({**z, "start": max(z["start"], HOOK_FACE_SEC)})
+    return [z for z in out if z["end"] - z["start"] > 0.2]
+
+
+def hook_check(plan: dict, words: list[dict], duration: float, has_face: bool = True) -> list[str]:
     """Aturan hook & retensi (lihat reference.md → 'Hook & retensi')."""
     warn: list[str] = []
     ev = _visual_events(plan)
     t0 = [t for t, _ in ev if t > 0.01]
-    first_visual = min([c["start"] for c in plan.get("cutaways", [])] + [h["start"] for h in plan.get("headlines", [])] + [99])
-    if first_visual > 0.3:
-        warn.append(f"HOOK: frame pertama masih wajah polos — buka dengan cutaway/headline di detik 0 (sekarang {'belum ada' if first_visual > 90 else f'{first_visual:.1f} dtk'})")
-    changes = [t for t in t0 if t <= 3.0]
-    if len(changes) < 2:
-        warn.append(f"HOOK: hanya {len(changes)} perubahan visual di 3 detik pertama — butuh ≥2 (cut, baris kinetic, zoom tegas)")
-    def first_text(c: dict) -> float:
-        ats = [ln.get("at", c["start"]) for ln in c.get("lines", [])]
-        return min(ats) if ats else 99.0
-    t_text = min([first_text(c) for c in plan.get("cutaways", [])] + [h["start"] for h in plan.get("headlines", [])] + [99.0])
-    if t_text > 3.0:
-        warn.append("HOOK: belum ada teks besar (kinetic/headline/lines di footage) di 3 detik pertama yang menyatakan konflik/pertanyaan/janji")
-    elif t_text > 1.0:
-        warn.append(f"HOOK: teks hook besar baru muncul di {t_text:.1f} dtk — usahakan ≤ 1 dtk (tambah 'lines' di cutaway pembuka)")
+    if not has_face:  # mode VO: tetap buka dengan grafik/teks besar di detik 0
+        first_visual = min([c["start"] for c in plan.get("cutaways", [])] + [h["start"] for h in plan.get("headlines", [])] + [99])
+        if first_visual > 0.3:
+            warn.append(f"HOOK: mode VO — buka dengan cutaway/headline di detik 0 (sekarang {'belum ada' if first_visual > 90 else f'{first_visual:.1f} dtk'})")
     if words and words[0]["s"] > 0.6:
-        warn.append(f"HOOK: kata pertama baru terdengar di {words[0]['s']:.1f} dtk — ada jeda diam di awal (minta user potong video mentahnya)")
+        warn.append(f"HOOK: kata pertama baru terdengar di {words[0]['s']:.1f} dtk — ada jeda diam di awal (jalankan prepare lagi: jeda awal dipotong otomatis)")
     if words:
         opener = " ".join(w["w"].lower().strip(",.!?") for w in words[:3])
         if any(g in opener for g in ("halo", "hai", "assalamualaikum", "selamat pagi", "selamat datang", "oke guys", "di video ini")):
             warn.append(f"HOOK: dibuka dengan sapaan ('{opener}…') — sarankan user mulai langsung dari kalimat paling menarik")
+    if plan.get("hook"):
+        t0 = t0 + [float(plan["hook"].get("end", HOOK_FACE_SEC)), HOOK_ZOOM["end"]]
+        t0.sort()
     # ritme: tidak boleh > 5 detik tanpa perubahan visual
     pts = [0.0] + [t for t in t0 if t < duration] + [duration]
     for a, b in zip(pts, pts[1:]):
@@ -444,8 +480,10 @@ def build_props(root: Path, job: str) -> tuple[dict, list[str]]:
         meta["cuts"] = media.detect_cuts(Path(meta["source"]))
         (jd / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     cuts = [] if plan.get("cutFx") is False else meta.get("cuts", [])
+    has_face = bool(meta.get("person"))
     warnings = validate(plan, duration, lucide_icons(root))
-    warnings += hook_check(plan, words, duration)
+    hook_rules(plan, has_face)
+    warnings += hook_check(plan, words, duration, has_face)
     bgs = sorted(plan.get("backgrounds", []), key=lambda b: b["start"])
     for i, b in enumerate(bgs):
         if not (0 <= b["start"] < b["end"]):
@@ -570,6 +608,8 @@ def build_props(root: Path, job: str) -> tuple[dict, list[str]]:
             shutil.copy2(lf, dst)
         logo = {"src": f"work/{job}/{dst.name}", "height": int(plan["logo"].get("height", 100))}
     zooms = plan.get("zooms") or auto_zooms(sentences, plan["broll"], plan.get("emphasis", []))
+    if has_face and plan.get("hook"):
+        zooms = hook_zoom(zooms)
     music_cfg = plan.get("music", {})
     music_src = pick_music(root, music_cfg.get("mood", "serius"))
 
@@ -599,6 +639,8 @@ def build_props(root: Path, job: str) -> tuple[dict, list[str]]:
         "sfx": sfx_cues(plan),
         "progressBar": plan.get("progressBar", False),
         "cutaways": plan.get("cutaways", []),
+        "hook": {"text": plan["hook"]["text"], "end": float(plan["hook"].get("end", HOOK_FACE_SEC))} if plan.get("hook") else None,
+        "logoFrom": HOOK_FACE_SEC if has_face else 0.0,
     }
     (jd / "props.json").write_text(json.dumps(props, ensure_ascii=False, indent=1), encoding="utf-8")
     return props, warnings

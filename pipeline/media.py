@@ -59,3 +59,31 @@ def detect_cuts(video: Path, threshold: float = 0.1, min_gap: float = 1.0) -> li
         if t > 0.3 and (not cuts or t - cuts[-1] >= min_gap):
             cuts.append(t)
     return cuts
+
+
+def lead_silence(video: Path, noise_db: int = -35, min_sil: float = 0.25) -> float:
+    """Detik diam di awal video (sebelum suara pertama), lewat silencedetect ffmpeg."""
+    import re
+
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-t", "30", "-i", str(video), "-vn", "-af",
+                        f"silencedetect=noise={noise_db}dB:d={min_sil}", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    st = re.search(r"silence_start: (-?[0-9.]+)", r.stderr)
+    en = re.search(r"silence_end: ([0-9.]+)", r.stderr)
+    if st and en and float(st.group(1)) <= 0.05:
+        return float(en.group(1))
+    return 0.0
+
+
+def trim_start(video: Path, job_dir: Path, sec: float) -> Path:
+    """Salinan video tanpa `sec` detik pertama (file asli user tidak diubah)."""
+    out = job_dir / "source_trim.mp4"
+    if out.exists() and out.stat().st_mtime > video.stat().st_mtime and (job_dir / "trim.txt").exists() \
+            and (job_dir / "trim.txt").read_text().strip() == f"{sec:.3f}":
+        return out
+    ok = _run(["ffmpeg", "-y", "-v", "error", "-ss", f"{sec:.3f}", "-i", str(video), "-c:v", "libx264", "-crf", "16",
+               "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", str(out)])
+    if not ok:
+        raise SystemExit("Gagal memotong jeda awal video.")
+    (job_dir / "trim.txt").write_text(f"{sec:.3f}")
+    return out

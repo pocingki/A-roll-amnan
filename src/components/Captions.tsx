@@ -32,11 +32,13 @@ export const groupWords = (words: Word[]): Group[] => {
   return groups;
 };
 
-export const Captions: React.FC<{ words: Word[]; broll: Broll[]; cutaways: Cutaway[]; top: number }> = ({ words, broll, cutaways, top: baseTop }) => {
+export const Captions: React.FC<{ words: Word[]; broll: Broll[]; cutaways: Cutaway[]; top: number; hideUntil?: number }> = ({ words, broll, cutaways, top: baseTop, hideUntil = 0 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = frame / fps;
   const groups = useMemo(() => groupWords(words), [words]);
+  // 0–3 dtk (selama teks hook): subtitle disembunyikan, hanya hook yang tampil
+  if (t < hideUntil) return null;
   const g = groups.find((g) => t >= g.s && t < g.e);
   if (!g) return null;
 

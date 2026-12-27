@@ -14,12 +14,17 @@ import { SAFE, applyPalette, sec } from "./theme";
 import { SafeZones } from "./components/SafeZones";
 import { PillBar, PILL_H } from "./components/Pill";
 import { Logo } from "./components/Logo";
+import { HookText } from "./components/HookText";
 
 const PUNCH_FRAMES = 5;
 
 const zoomAt = (t: number, fps: number, zooms: Zoom[]) => {
   const z = zooms.find((z) => t >= z.start && t < z.end);
   if (!z) return 1;
+  if (z.from !== undefined) {
+    // punch-in hook: langsung `from` di frame pertama, lalu halus kembali ke `scale`
+    return interpolate(t, [z.start, z.end], [z.from, z.scale], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.quad) });
+  }
   const opts = { extrapolateRight: "clamp" as const, easing: Easing.out(Easing.cubic) };
   const punchIn = interpolate((t - z.start) * fps, [0, PUNCH_FRAMES], [1, z.scale], opts);
   const punchOut = interpolate((z.end - t) * fps, [0, PUNCH_FRAMES], [1, z.scale], opts);
@@ -138,8 +143,18 @@ export const Main: React.FC<RenderProps> = (p) => {
         </Sequence>
       ))}
 
-      {p.captions.enabled ? <Captions words={p.words} broll={p.broll} cutaways={p.cutaways ?? []} top={captionTop} /> : null}
-      {p.logo ? <Logo src={p.logo.src} height={p.logo.height} /> : null}
+      {p.captions.enabled ? <Captions words={p.words} broll={p.broll} cutaways={p.cutaways ?? []} top={captionTop} hideUntil={p.hook ? p.hook.end : 0} /> : null}
+      {p.logo ? (
+        <Sequence from={sec(p.logoFrom ?? 0, fps)} layout="none">
+          <Logo src={p.logo.src} height={p.logo.height} />
+        </Sequence>
+      ) : null}
+
+      {p.hook ? (
+        <Sequence from={0} durationInFrames={Math.max(1, sec(p.hook.end, fps))} layout="none">
+          <HookText text={p.hook.text} end={p.hook.end} bottom={graphicsBottom} />
+        </Sequence>
+      ) : null}
       {p.progressBar ? <ProgressBar /> : null}
       {p.showSafeZones ? <SafeZones /> : null}
 

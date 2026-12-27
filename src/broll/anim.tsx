@@ -6,8 +6,33 @@ import { Icon } from "../components/Icon";
 // Animasi ilustrasi (SVG) yang mengikuti ucapan. Kanvas desain 960 x 640.
 // Tiap adegan menerima `beats` (detik absolut: kapan aksi utama terjadi) dan `tags`
 // (pita teks yang berganti, mis. "578 rumah" lalu "Rp300 miliar").
-export type AnimScene = "house-fire-rebuild" | "school-repair" | "budget-stamp" | "calendar" | "truck-delivery" | "factory" | "house-wait";
-export const ANIM_SCENES: AnimScene[] = ["house-fire-rebuild", "school-repair", "budget-stamp", "calendar", "truck-delivery", "factory", "house-wait"];
+export type AnimScene =
+  | "house-fire-rebuild"
+  | "school-repair"
+  | "budget-stamp"
+  | "calendar"
+  | "truck-delivery"
+  | "factory"
+  | "house-wait"
+  | "evidence-swap"
+  | "police-lineup"
+  | "evidence-missing"
+  | "court-gavel"
+  | "hold-promise";
+export const ANIM_SCENES: AnimScene[] = [
+  "house-fire-rebuild",
+  "school-repair",
+  "budget-stamp",
+  "calendar",
+  "truck-delivery",
+  "factory",
+  "house-wait",
+  "evidence-swap",
+  "police-lineup",
+  "evidence-missing",
+  "court-gavel",
+  "hold-promise",
+];
 
 export type AnimProps = {
   scene: AnimScene;
@@ -529,6 +554,328 @@ const HouseWait: React.FC<{ p: AnimProps }> = ({ p }) => {
   );
 };
 
+// ---------- barang bukti / polisi / pengadilan ----------
+// kantong plastik barang bukti (zip merah + label). content 0 = kristal sabu, 1 = gula batu + tawas
+const EvidenceBag: React.FC<{ x: number; y: number; s?: number; content: number; label: string; flip?: number; frame: number; empty?: boolean }> = ({
+  x,
+  y,
+  s = 1,
+  content,
+  label,
+  flip = 1,
+  frame,
+  empty = false,
+}) => {
+  const shards = [
+    [-80, 60, 0], [-40, 80, 1], [0, 66, 2], [44, 84, 3], [86, 62, 4], [-62, 110, 5], [-16, 116, 6], [30, 112, 7], [72, 108, 8], [-30, 40, 9], [24, 44, 10],
+  ];
+  return (
+    <g transform={`translate(${x},${y}) scale(${s})`}>
+      {empty ? (
+        <rect x={-140} y={-150} width={280} height={330} rx={26} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth={6} strokeDasharray="22 16" />
+      ) : (
+        <>
+          <rect x={-140} y={-150} width={280} height={330} rx={26} fill="rgba(220,235,255,0.16)" stroke="rgba(255,255,255,0.7)" strokeWidth={5} />
+          <rect x={-140} y={-150} width={280} height={26} rx={10} fill={C.neon} />
+          {shards.map(([sx, sy, i]) => {
+            const tw = Math.sin(frame / 6 + i) * 0.5 + 0.5;
+            // berubah satu per satu (bukan serentak) supaya prosesnya kelihatan
+            const ci = Math.max(0, Math.min(1, (content - (i / shards.length) * 0.65) / 0.35));
+            const out = 1 - ci;
+            const inn = ci < 1 ? ci * 1.15 : 1;
+            return (
+              <g key={i} transform={`translate(${sx}, ${sy})`}>
+                {ci > 0 && ci < 1 ? <circle r={30 * Math.sin(ci * Math.PI)} fill="#ffd84a" opacity={0.5 * Math.sin(ci * Math.PI)} /> : null}
+                {/* sabu: kristal tajam */}
+                <polygon points="-22,10 -8,-22 14,-16 24,8 4,22" fill={mix("#ffffff", "#cfe6ff", tw * 0.6)} stroke="#9fc4e8" strokeWidth={2} transform={`scale(${out})`} opacity={out} />
+                {/* gula batu (kotak) / tawas (bening tak beraturan) */}
+                {i % 3 === 0 ? (
+                  <polygon points="-20,14 -14,-18 12,-20 22,4 6,20" fill="rgba(200,230,255,0.55)" stroke="#e8f4ff" strokeWidth={2} transform={`scale(${inn})`} opacity={ci} />
+                ) : (
+                  <rect x={-18} y={-18} width={36} height={36} rx={5} fill="#fffdf4" stroke="#d9cfb0" strokeWidth={3} transform={`scale(${inn})`} opacity={ci} />
+                )}
+              </g>
+            );
+          })}
+          {/* kilau plastik */}
+          <rect x={-118} y={-110} width={18} height={220} rx={9} fill="#fff" opacity={0.18} />
+        </>
+      )}
+      {/* label */}
+      {!empty ? (
+        <g transform={`translate(0, -62) scale(1, ${Math.max(0.02, Math.abs(flip))})`}>
+          <rect x={-110} y={-40} width={220} height={80} rx={10} fill="#fffef8" stroke="#bbb" strokeWidth={2} />
+          <text x={0} y={-14} textAnchor="middle" fontFamily={FONT} fontWeight={800} fontSize={18} fill="#777" letterSpacing={2}>
+            BARANG BUKTI
+          </text>
+          <text x={0} y={26} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={label.length > 9 ? 28 : 36} fill={C.neon}>
+            {label}
+          </text>
+        </g>
+      ) : null}
+    </g>
+  );
+};
+
+const Glove: React.FC<{ x: number; y: number; r?: number }> = ({ x, y, r = 0 }) => (
+  <g transform={`translate(${x},${y}) rotate(${r})`}>
+    <rect x={0} y={-34} width={260} height={68} rx={30} fill="#1a1a1a" />
+    {[-30, -10, 10, 30].map((fy, i) => (
+      <rect key={i} x={-70 + Math.abs(fy) * 0.6} y={fy - 9} width={90} height={18} rx={9} fill="#232323" />
+    ))}
+    <rect x={180} y={-40} width={100} height={80} rx={14} fill="#3a2d22" />
+  </g>
+);
+
+const EvidenceSwap: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const swap = at(p.beats?.[0], 24);
+  const relabel = at(p.beats?.[1], swap + 30);
+  const pop = sp(0);
+  const content = interpolate(frame, [swap, swap + 22], [0, 1], clamp);
+  const handIn = interpolate(frame, [swap - 16, swap - 2], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const handOut = interpolate(frame, [swap + 22, swap + 34], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
+  const handX = 960 - handIn * 330 + handOut * 420;
+  const shake = frame >= swap && frame < swap + 22 ? Math.sin(frame * 1.6) * 4 : 0;
+  const flipT = interpolate(frame, [relabel - 7, relabel + 7], [0, 1], clamp);
+  const flip = Math.cos(flipT * Math.PI);
+  const before = p.texts?.before ?? "SABU";
+  const after = p.texts?.after ?? "GULA + TAWAS";
+  const label = flipT < 0.5 ? before : after;
+  return (
+    <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ overflow: "visible" }}>
+      <Ground y={620} />
+      <g transform={`translate(${480 + shake}, 360) scale(${pop * 1.45}) translate(-480,-360)`}>
+        <EvidenceBag x={480} y={360} content={content} label={label} flip={flip} frame={frame} />
+      </g>
+      {handIn > 0 && handOut < 1 ? (
+        <g transform="translate(480,440) scale(1.4) translate(-480,-440)">
+          <Glove x={handX} y={440} r={-8} />
+        </g>
+      ) : null}
+      {flipT >= 0.5 ? (
+        <g transform={`translate(800, 130) scale(${sp(relabel + 2, 9) * 1.6})`}>
+          <circle r={50} fill={C.neon} />
+          <text x={0} y={22} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={64} fill="#fff">
+            !
+          </text>
+        </g>
+      ) : null}
+    </svg>
+  );
+};
+
+const Police: React.FC<{ x: number; y: number; s?: number; bob?: number; hi?: boolean }> = ({ x, y, s = 1, bob = 0, hi = false }) => (
+  <g transform={`translate(${x}, ${y + bob}) scale(${s})`}>
+    <circle cx={0} cy={-92} r={20} fill="#e0b08a" />
+    <rect x={-22} y={-118} width={44} height={14} rx={4} fill="#2b2b2b" />
+    <rect x={-26} y={-106} width={52} height={6} rx={3} fill="#1a1a1a" />
+    <rect x={-22} y={-70} width={44} height={56} rx={16} fill={hi ? C.neon : "#8a6d4b"} />
+    <rect x={-22} y={-40} width={44} height={6} fill="#3a2d22" />
+    <rect x={-18} y={-18} width={14} height={18} rx={5} fill="#3a2d22" />
+    <rect x={4} y={-18} width={14} height={18} rx={5} fill="#3a2d22" />
+  </g>
+);
+
+const PoliceLineup: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const n = p.count ?? 17;
+  const f0 = at(p.beats?.[0], 6);
+  const march = at(p.beats?.[1], f0 + 50);
+  const per = Math.max(1, 20 / n);
+  const shown = Math.max(0, Math.min(n, Math.floor((frame - f0) / per) + 1));
+  const bld = sp(march, 13);
+  const walk = interpolate(frame, [march, march + 36], [0, 1], { ...clamp, easing: Easing.inOut(Easing.quad) });
+  const walking = frame >= march && frame < march + 36;
+  const row1 = Math.ceil(n / 2);
+  const place = p.texts?.place ?? "MABES POLRI";
+  return (
+    <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ overflow: "visible" }}>
+      <Ground />
+      {bld > 0 ? (
+        <g transform={`translate(${interpolate(bld, [0, 1], [300, 0])}, 0)`} opacity={Math.min(1, bld * 1.5)}>
+          <rect x={700} y={230} width={190} height={330} fill="#d8d2c4" />
+          <polygon points="685,230 795,160 905,230" fill="#5b4a32" />
+          {[735, 775, 815, 855].map((cx) => (
+            <rect key={cx} x={cx - 11} y={280} width={22} height={280} fill="#efeae0" />
+          ))}
+          <rect x={700} y={238} width={190} height={34} fill="#3a2d22" />
+          <text x={795} y={263} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={22} fill="#fff" letterSpacing={1}>
+            {place}
+          </text>
+        </g>
+      ) : null}
+      <g transform={`translate(${walk * 70}, 0)`}>
+        {Array.from({ length: n }).map((_, i) => {
+          if (i >= shown) return null;
+          const r2 = i >= row1;
+          const col = r2 ? i - row1 : i;
+          const x = 40 + col * 64 + (r2 ? 32 : 0);
+          const y = r2 ? 560 : 440;
+          const a = sp(f0 + i * per, 10);
+          const bob = walking ? Math.abs(Math.sin(frame / 3 + i)) * -8 : 0;
+          return (
+            <g key={i} opacity={Math.min(1, a * 1.4)} transform={`translate(0, ${(1 - a) * 40})`}>
+              <Police x={x} y={y} s={r2 ? 1.25 : 1.05} bob={bob} hi={i === 0} />
+            </g>
+          );
+        })}
+      </g>
+      <text x={330} y={210} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={200} fill={C.white} opacity={shown > 0 ? 1 : 0} style={{ filter: "drop-shadow(0 8px 20px rgba(0,0,0,0.6))" }}>
+        {shown}
+      </text>
+    </svg>
+  );
+};
+
+const EvidenceMissing: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const showF = at(p.beats?.[0], 10);
+  const searchF = at(p.beats?.[1], showF + 25);
+  const left = sp(0, 12);
+  const right = sp(showF, 11);
+  const sweep = interpolate(frame, [searchF, searchF + 40], [0, 1], clamp);
+  const mx = 690 + Math.sin(sweep * Math.PI * 2.5) * 90;
+  const my = 420 + Math.cos(sweep * Math.PI * 2) * 50;
+  const qs = [
+    [530, 200, 0],
+    [880, 230, 6],
+    [860, 110, 12],
+  ];
+  return (
+    <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ overflow: "visible" }}>
+      <Ground y={600} />
+      <g transform={`translate(250, 400) scale(${left}) translate(-250,-400)`}>
+        <EvidenceBag x={250} y={400} content={1} label={p.texts?.label ?? "GULA"} frame={frame} />
+      </g>
+      <g opacity={right} transform={`translate(700, 400) scale(${0.9 + right * 0.1}) translate(-700,-400)`}>
+        <EvidenceBag x={700} y={400} content={0} label="" frame={frame} empty />
+        <text x={700} y={470} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={200} fill={C.neon} opacity={0.6 + Math.sin(frame / 5) * 0.3}>
+          ?
+        </text>
+        <text x={700} y={220} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={44} fill="#fff" letterSpacing={2}>
+          {p.texts?.missing ?? "ASLINYA?"}
+        </text>
+      </g>
+      {sweep > 0 ? (
+        <g transform={`translate(${mx}, ${my}) rotate(-30)`}>
+          <circle r={62} fill="rgba(159,211,255,0.18)" stroke="#fff" strokeWidth={12} />
+          <rect x={-10} y={66} width={20} height={110} rx={10} fill="#fff" />
+        </g>
+      ) : null}
+      {qs.map(([x, y, d], i) => {
+        const a = sp(searchF + d + 8, 8);
+        if (a <= 0) return null;
+        return (
+          <text key={i} x={x} y={y - Math.abs(Math.sin(frame / 6 + i)) * 14} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={80 * a} fill="#fff" opacity={0.85}>
+            ?
+          </text>
+        );
+      })}
+    </svg>
+  );
+};
+
+const CourtGavel: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const hitF = at(p.beats?.[0], 30);
+  const pop = sp(0);
+  const raise = interpolate(frame, [hitF - 16, hitF - 4], [0, 1], clamp);
+  const down = interpolate(frame, [hitF - 4, hitF], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
+  const ang = frame < hitF ? -10 - raise * 40 + down * 50 : -10 + Math.exp(-(frame - hitF) / 3) * -6;
+  const hit = frame >= hitF ? Math.exp(-(frame - hitF) / 5) : 0;
+  const ring = frame >= hitF ? (frame - hitF) / 18 : 0;
+  return (
+    <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ overflow: "visible" }}>
+      <g transform={`translate(480, 520) scale(${pop}) translate(${-480 + hit * Math.sin(frame * 2) * 6}, -520)`}>
+        {/* meja hakim */}
+        <rect x={90} y={470} width={780} height={130} rx={14} fill="#6b3b22" />
+        <rect x={90} y={460} width={780} height={26} rx={10} fill="#8a5232" />
+        <rect x={380} y={505} width={200} height={60} rx={8} fill="#c9a46a" />
+        <text x={480} y={545} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={26} fill="#3a2010">
+          {p.texts?.place ?? "PENGADILAN"}
+        </text>
+        <EvidenceBag x={250} y={300} s={0.9} content={p.texts?.content === "sabu" ? 0 : 1} label={p.texts?.label ?? "BUKTI"} frame={frame} />
+        {/* alas palu */}
+        <ellipse cx={640} cy={458} rx={80} ry={16} fill="#4a2814" />
+        {ring > 0 && ring < 1 ? <ellipse cx={640} cy={450} rx={80 + ring * 220} ry={16 + ring * 50} fill="none" stroke={C.neon} strokeWidth={8 * (1 - ring)} /> : null}
+        {/* palu */}
+        <g transform={`translate(760, 300) rotate(${ang})`}>
+          <rect x={-200} y={-12} width={200} height={24} rx={10} fill="#8a5232" />
+          <rect x={-250} y={-55} width={80} height={110} rx={16} fill="#5a3018" />
+          <rect x={-250} y={-55} width={80} height={18} rx={8} fill="#c9a46a" />
+          <rect x={-250} y={37} width={80} height={18} rx={8} fill="#c9a46a" />
+        </g>
+      </g>
+    </svg>
+  );
+};
+
+const HoldPromise: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const crowdF = at(p.beats?.[0], 4);
+  const grabF = at(p.beats?.[1], crowdF + 18);
+  const bub = sp(0, 12);
+  const raise = interpolate(frame, [grabF - 6, grabF + 2], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const pull = interpolate(frame, [grabF, grabF + 10], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.6)) });
+  const glow = frame >= grabF + 6 ? 0.5 + Math.sin(frame / 4) * 0.2 : 0;
+  const bob = (1 - pull) * Math.sin(frame / 6) * 10;
+  const by = 10 + pull * 105 + bob; // atas gelembung: ditarik turun ke genggaman
+  const quote = p.texts?.quote ?? "Tidak ada impunitas";
+  const people = [
+    [100, 1.1, "#f2f2f2"], [195, 1.2, "#6ea8d8"], [290, 1.15, "#e8c3b5"], [385, 1.28, "#f2f2f2"],
+    [480, 1.6, C.neon], [575, 1.28, "#d8b26e"], [670, 1.15, "#f2f2f2"], [765, 1.2, "#6ea8d8"], [860, 1.1, "#e8c3b5"],
+  ] as const;
+  return (
+    <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ overflow: "visible" }}>
+      <Ground y={600} />
+      {/* gelembung omongan */}
+      <g transform={`translate(480, ${by}) scale(${bub}) translate(-480, 0)`}>
+        {glow > 0 ? <rect x={150} y={-14} width={660} height={148} rx={44} fill="none" stroke={C.neon} strokeWidth={10} opacity={glow} /> : null}
+        <rect x={160} y={0} width={640} height={120} rx={36} fill="#fffef8" />
+        <polygon points="600,118 640,118 660,160" fill="#fffef8" />
+        <text x={480} y={42} textAnchor="middle" fontFamily={FONT} fontWeight={800} fontSize={22} fill="#888" letterSpacing={2}>
+          {p.texts?.who ?? "KATA POLRI"}
+        </text>
+        <text x={480} y={92} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={quote.length > 18 ? 46 : 54} fill="#111">
+          “{quote}”
+        </text>
+      </g>
+      {people.map(([x, s, col], i) => {
+        const a = sp(crowdF + Math.abs(i - 4) * 2, 10);
+        if (a <= 0) return null;
+        const me = i === 4;
+        const reach = me ? 1 : 0.75;
+        const up = raise * (me ? 1 : 0.8 + (i % 2) * 0.1);
+        const sh = 580 - 62 * s;
+        const handY = sh - (40 + up * (me ? 120 : 110)) * s * reach;
+        return (
+          <g key={i} opacity={Math.min(1, a * 1.4)} transform={`translate(0, ${(1 - a) * 50})`}>
+            {[-1, 1].map((d) => (
+              <g key={d}>
+                <line x1={x + d * 18 * s} y1={sh} x2={x + d * (26 + up * 8) * s} y2={handY} stroke="#e0b08a" strokeWidth={11 * s} strokeLinecap="round" />
+                <circle cx={x + d * (26 + up * 8) * s} cy={handY} r={9 * s} fill="#e0b08a" />
+              </g>
+            ))}
+            <Person x={x} y={580} s={s} color={col} />
+            {me ? (
+              <g>
+                <rect x={x - 52} y={580 - 150 * s - 44} width={104} height={40} rx={12} fill={C.neon} />
+                <text x={x} y={580 - 150 * s - 15} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={26} fill="#fff">
+                  {p.texts?.me ?? "SAYA"}
+                </text>
+              </g>
+            ) : null}
+          </g>
+        );
+      })}
+      <text x={480} y={635} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={30} fill="#fff" letterSpacing={6} opacity={sp(crowdF + 10, 12)}>
+        {p.texts?.crowd ?? "MASYARAKAT"}
+      </text>
+    </svg>
+  );
+};
+
 // pita teks di bawah adegan (berganti sesuai `tags`)
 const Tags: React.FC<{ p: AnimProps }> = ({ p }) => {
   const frame = useCurrentFrame();
@@ -585,6 +932,16 @@ export const AnimBody: React.FC<{ p: AnimProps }> = ({ p }) => {
         return <Factory p={p} />;
       case "house-wait":
         return <HouseWait p={p} />;
+      case "evidence-swap":
+        return <EvidenceSwap p={p} />;
+      case "police-lineup":
+        return <PoliceLineup p={p} />;
+      case "evidence-missing":
+        return <EvidenceMissing p={p} />;
+      case "court-gavel":
+        return <CourtGavel p={p} />;
+      case "hold-promise":
+        return <HoldPromise p={p} />;
     }
   })();
   return (

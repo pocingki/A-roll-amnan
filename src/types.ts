@@ -4,7 +4,7 @@ import type { AnimScene } from "./broll/anim";
 export type Word = { w: string; s: number; e: number };
 export type Sentence = { text: string; s: number; e: number };
 
-export type Zoom = { start: number; end: number; scale: number };
+export type Zoom = { start: number; end: number; scale: number; from?: number }; // from: mulai dari skala ini lalu turun/naik ke `scale` (punch-in hook)
 
 export type Headline = {
   start: number;
@@ -223,4 +223,6 @@ export type RenderProps = {
   progressBar: boolean;
   cutaways: Cutaway[];
   showSafeZones?: boolean; // hanya untuk cek (still --safe): tampilkan area UI TikTok
+  hook?: { text: string; end: number } | null; // teks hook besar dari frame 0 (≤ 8 kata)
+  logoFrom?: number; // logo channel baru tampil setelah detik ini (0–3 dtk = wajah saja)
 };

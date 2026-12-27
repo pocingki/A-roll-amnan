@@ -139,6 +139,11 @@ penuh lain lalu kembali. Pembicara TIDAK harus selalu tampil.
   | `truck-delivery` | [tiba] | truk datang, muatan ikon keluar. `texts.icons` = "Tractor,Shovel,Sprout" (nama lucide) |
   | `factory` | [pekerja1, pekerja2] | pabrik berasap, ban berjalan (sagu/produk), pekerja muncul |
   | `house-wait` | – | rumah setengah jadi + perancah + jam pasir + "?" (menunggu hasil) |
+  | `evidence-swap` | [ditukar, label berganti] | kantong barang bukti: tangan bersarung masuk, isi sabu → gula batu + tawas, label flip. `texts`: before, after |
+  | `police-lineup` | [jumlah, dibawa] | polisi muncul satu-satu + angka hitung sampai `count`, gedung datang, barisan berjalan. `texts.place` |
+  | `evidence-missing` | [tampil, dicari] | kantong `texts.label` di sebelah kantong kosong bergaris putus + "?", kaca pembesar mencari. `texts.missing` |
+  | `court-gavel` | [ketuk] | meja pengadilan + barang bukti, palu mengetuk + gelombang. `texts`: label, place |
+  | `hold-promise` | [masyarakat muncul, pegang] | gelembung omongan (`texts.quote`, `who`) ditarik turun ke genggaman "SAYA" (`me`) + barisan `crowd` — sudut pandang "kita pegang omongan itu" |
   Adegan baru: tambah di `src/broll/anim.tsx` + `ANIM_SCENES/ANIM_BEATS/ANIM_SFX` di `pipeline/plan.py`.
   ```json
   { "start": 12.75, "end": 20.4, "kind": "anim", "scene": "house-fire-rebuild", "in": "whip",
@@ -248,25 +253,32 @@ dulu!). Yang sering dipakai: `Trash`, `Recycle`, `Leaf`, `Zap`, `Factory`, `Truc
 Penonton memutuskan scroll atau tidak dalam ±1–3 detik. `check` memberi peringatan `HOOK`,
 `RITME`, `RETENSI` — perbaiki semuanya (atau jelaskan ke user kenapa dibiarkan).
 
-**A. Detik 0 – 3: hentikan jempol**
-1. **Frame pertama sudah "terjadi sesuatu"** — cutaway (foto/berita/kinetic) atau headline di
-   detik 0 dengan `in: "cut"` (tanpa fade). Jangan buka dengan wajah polos. Dentuman otomatis.
-2. **Teks hook besar** di layar dalam 1 detik pertama: ≤ 6 kata, berisi salah satu:
-   - **konflik/taruhan**: "rencana PEMBUNUHAN terhadap presiden"
-   - **pertanyaan yang bikin penasaran**: "Benar ada makar?"
-   - **angka mengejutkan**: "30.000 TON sampah / hari"
-   - **janji manfaat**: "3 cara ... dalam 1 menit"
-   - **kontra-intuitif**: "Tersangka ≠ bersalah"
-   Ambil dari kata yang memang diucapkan (pakai `at` = detik katanya).
-3. **≥ 2 perubahan visual dalam 3 detik** (pattern interrupt): mis. foto tokoh 0–1.5 →
-   kinetic 1.5–3 → kembali ke wajah + zoom tegas. Satu visual statis 3 detik = lemah.
-4. **Bukti cepat**: kalau ada footage/berita yang mendukung klaim hook, tampilkan ≤ 10 detik
-   pertama (kredibilitas = alasan bertahan).
-5. **Open loop**: hook memunculkan pertanyaan yang jawabannya baru datang belakangan
-   ("tapi ada satu hal yang harus kita bedakan..."). Jangan habiskan jawaban di 3 detik pertama.
-6. Jangan: intro logo, sapaan ("halo guys", "di video ini"), jeda diam, judul pelan fade-in.
-   Kalau video mentah dibuka sapaan/diam (peringatan `HOOK`), **beri tahu user** dan sarankan
-   rekam ulang/potong awalnya — sistem belum memotong video otomatis.
+**A. Detik 0 – 3: hentikan jempol** (aturan user — `check` menolak plan yang melanggar)
+1. **Frame 0 = wajah pembicara.** Tidak boleh ada intro, logo, layar gelap, atau grafik di
+   0–3 detik: **tidak ada cutaway, B-roll, headline, pill, stepTracker yang mulai < 3 dtk**
+   (PlanError). Logo channel (brand `pas`) otomatis baru tampil di detik 3.
+2. **Teks hook WAJIB**: `"hook": { "text": "Barang bukti narkoba di kantor polisi jadi *GULA?*" }`
+   — **maks 8 kata**, besar, di area aman di atas kepala, terlihat penuh **sejak frame 0 sampai
+   detik 3** (`end`, default 3). `*kata*` = disorot kotak warna aksen. Ukuran huruf otomatis.
+   Isi: konflik/taruhan, pertanyaan penasaran, angka mengejutkan, janji manfaat, atau
+   kontra-intuitif — ambil dari kata yang memang diucapkan di kalimat pertama.
+   **Subtitle otomatis disembunyikan selama hook (0 – `hook.end`)** — di layar hanya teks hook;
+   subtitle per kata baru muncul setelah detik 3. Tidak perlu ditulis di plan.
+3. **Punch-in otomatis**: zoom 110% di frame 0 → kembali 100% di detik 1,5, lalu tetap 100%
+   sampai detik 3 (zoom kalimat/emphasis lain baru mulai setelah detik 3). Tidak perlu ditulis.
+4. **Jeda diam di awal dipotong otomatis** saat `prepare` (salinan `public/work/<job>/source_trim.mp4`,
+   file asli tidak diubah; `--no-trim` untuk mematikan). `prepare` & `render` melaporkan
+   `HOOK: dibuang di awal X dtk | kalimat pertama: "..."` → **sampaikan ke user**.
+5. **Cek frame 0**: `render` mengekspor `output/<job>_frame0.png` dan memberi
+   `WARNING` bila wajah tidak terdeteksi atau terlalu gelap (juga: `run.py frame0 --job <job>`).
+   Lihat PNG-nya, laporkan ke user.
+6. **Bukti cepat**: footage/berita yang mendukung klaim hook tampilkan segera setelah detik 3
+   (≤ 10 detik pertama). Animasi/cutaway pembuka pindah ke ≥ 3 dtk.
+7. **Open loop**: hook memunculkan pertanyaan yang jawabannya baru datang belakangan.
+   Jangan habiskan jawaban di 3 detik pertama.
+8. Jangan: sapaan ("halo guys", "di video ini"), judul pelan fade-in. Kalau video mentah dibuka
+   sapaan (peringatan `HOOK`), beri tahu user dan sarankan potong/rekam ulang awalnya.
+   Mode VO (tanpa wajah): aturan 1–5 tidak berlaku — buka dengan grafik/teks besar di detik 0.
 
 **B. Sepanjang video: jangan beri alasan pergi**
 7. **Perubahan visual tiap ≤ 4 detik** (maks 5 — `RITME`): cutaway, B-roll, headline, item

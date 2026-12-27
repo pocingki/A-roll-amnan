@@ -42,8 +42,10 @@ Baca `public/work/<job>/transcript.txt` (kalimat + detik) dan `public/work/<job>
 (detik per kata, untuk timing presisi). Lalu baca **`reference.md`** di folder skill ini
 (skema plan + panduan gaya) dan tulis `public/work/<job>/plan.json`.
 
-**Mulai dari hook** (bagian "Hook & retensi" di reference.md): pilih kalimat/kata paling kuat
-di 3 detik pertama, buka dengan cutaway/headline di detik 0, ≥ 2 perubahan visual dalam 3 detik.
+**Mulai dari hook** (bagian "Hook & retensi" di reference.md): 0–3 detik = **wajah kamu saja**
+(tanpa cutaway/B-roll/headline/logo) + `"hook": {"text": ...}` maks 8 kata dari kalimat pertama,
+tampil sejak frame 0 sampai detik 3. Punch-in 110%→100% otomatis. Grafik pertama mulai ≥ 3 dtk.
+Laporkan ke user baris `HOOK: dibuang di awal … | kalimat pertama …` dari prepare.
 
 Rencana juga memuat `backgrounds` (footage user per bagian sesuai isi kalimat, atau motion
 grafik), B-roll `photo` untuk tokoh yang dibahas, dan **`cutaways`** (potongan layar penuh:
@@ -82,7 +84,8 @@ Sebut juga mood musik yang dipilih. Ubah plan sesuai masukan user.
    Area merah = tertutup UI TikTok; teks/grafik tidak boleh masuk ke sana. Perbaiki kalau ada
    teks terpotong, tumpang tindih, atau menutupi wajah.
 2. Render final (2–5 menit, PC sibuk sebentar):
-   `python pipeline/run.py render --job <job>`
+   `python pipeline/run.py render --job <job>` — sekaligus mengekspor `output/<job>_frame0.png`
+   dan cek wajah/kecerahan frame 0. **Lihat PNG-nya**; teruskan setiap `WARNING` ke user.
 3. Buat lembar kontak dan lihat: `python pipeline/run.py preview --job <job>`
    → `output/<job>_preview.jpg`. Kalau ada yang janggal, perbaiki plan dan render ulang.
 
