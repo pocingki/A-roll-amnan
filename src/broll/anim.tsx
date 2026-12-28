@@ -18,7 +18,11 @@ export type AnimScene =
   | "police-lineup"
   | "evidence-missing"
   | "court-gavel"
-  | "hold-promise";
+  | "hold-promise"
+  | "wealth-vs-salary"
+  | "door-missing"
+  | "number-drop"
+  | "kitchen-prep";
 export const ANIM_SCENES: AnimScene[] = [
   "house-fire-rebuild",
   "school-repair",
@@ -32,6 +36,10 @@ export const ANIM_SCENES: AnimScene[] = [
   "evidence-missing",
   "court-gavel",
   "hold-promise",
+  "wealth-vs-salary",
+  "door-missing",
+  "number-drop",
+  "kitchen-prep",
 ];
 
 export type AnimProps = {
@@ -913,6 +921,283 @@ const Tags: React.FC<{ p: AnimProps }> = ({ p }) => {
   );
 };
 
+
+// ---------- gaji vs harta: batang gaji kecil, batang harta tumbuh jauh melewati garis gaji ----------
+const MoneyBag: React.FC<{ x: number; y: number; s?: number }> = ({ x, y, s = 1 }) => (
+  <g transform={`translate(${x}, ${y}) scale(${s})`}>
+    <path d="M-18,-58 L18,-58 L10,-40 L-10,-40 Z" fill="#c9a46a" />
+    <ellipse cx={0} cy={0} rx={48} ry={44} fill="#e0bf7a" />
+    <rect x={-22} y={-46} width={44} height={10} rx={5} fill="#8a5232" />
+    <text x={0} y={16} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={40} fill="#5a3018">
+      Rp
+    </text>
+  </g>
+);
+
+const WealthVsSalary: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const gajiF = at(p.beats?.[0], 6);
+  const hartaF = at(p.beats?.[1], gajiF + 30);
+  const base = 560;
+  const gajiH = 120 * sp(gajiF, 14);
+  const grow = interpolate(frame, [hartaF, hartaF + 36], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const hartaH = 120 + grow * 330 + (grow >= 1 ? Math.sin(frame / 8) * 4 : 0);
+  const showH = sp(hartaF - 4, 12);
+  const line = sp(gajiF + 8, 14);
+  const mult = p.texts?.mult;
+  const multA = sp(hartaF + 30, 10);
+  return (
+    <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ overflow: "visible" }}>
+      <rect x={120} y={base} width={720} height={8} rx={4} fill="rgba(255,255,255,0.5)" />
+      {/* garis batas gaji */}
+      <line x1={120} x2={120 + 720 * line} y1={base - 120} y2={base - 120} stroke="#fff" strokeWidth={5} strokeDasharray="18 12" opacity={0.75} />
+      {/* batang gaji */}
+      <rect x={220} y={base - gajiH} width={180} height={gajiH} rx={12} fill="#e9e2d4" />
+      <text x={310} y={base + 56} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={34} fill="#fff">
+        {p.texts?.left ?? "GAJI SETAHUN"}
+      </text>
+      {/* batang harta */}
+      <g opacity={showH}>
+        <rect x={560} y={base - hartaH} width={180} height={hartaH} rx={12} fill={C.neon} />
+        <rect x={560} y={base - 120} width={180} height={120} rx={12} fill="rgba(0,0,0,0.25)" />
+        <MoneyBag x={650} y={base - hartaH - 52} s={0.9 + grow * 0.25} />
+        <text x={650} y={base + 56} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={34} fill="#fff">
+          {p.texts?.right ?? "KENAIKAN HARTA"}
+        </text>
+      </g>
+      {/* panah naik */}
+      {grow > 0 ? (
+        <g opacity={grow} transform={`translate(800, ${base - 120 - grow * 220})`}>
+          <path d="M0,-40 L30,0 L12,0 L12,60 L-12,60 L-12,0 L-30,0 Z" fill="#fff" />
+        </g>
+      ) : null}
+      {mult && multA > 0 ? (
+        <text x={470} y={200} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={120 * multA} fill="#fff" style={{ filter: "drop-shadow(0 6px 12px rgba(0,0,0,0.6))" }}>
+          {mult}
+        </text>
+      ) : null}
+    </svg>
+  );
+};
+
+// ---------- UU ada tapi pintunya tidak dipasang: harta lewat bebas ----------
+const DoorMissing: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const adaF = at(p.beats?.[0], 6);
+  const missF = at(p.beats?.[1], adaF + 30);
+  const build = sp(adaF - 6, 13);
+  // daun pintu datang lalu jatuh/lenyap saat "nggak dipasang"
+  const doorIn = sp(adaF + 6, 12);
+  const fall = interpolate(frame, [missF, missF + 14], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
+  const gone = fall >= 1;
+  const dash = sp(missF + 10, 12);
+  const pass = interpolate(frame, [missF + 18, missF + 70], [0, 1], clamp);
+  const dx = 480;
+  return (
+    <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ overflow: "visible" }}>
+      <Ground y={580} />
+      <g transform={`translate(480, 580) scale(${build}) translate(-480, -580)`}>
+        {/* gedung */}
+        <rect x={150} y={170} width={660} height={410} rx={10} fill={WALL} />
+        <path d="M120,180 L480,60 L840,180 Z" fill={ROOF} />
+        <rect x={190} y={190} width={580} height={56} rx={8} fill={C.neon} />
+        <text x={480} y={230} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={34} fill="#fff" letterSpacing={1}>
+          {p.texts?.law ?? "UU PERAMPASAN ASET"}
+        </text>
+        {[200, 680].map((x) => (
+          <rect key={x} x={x} y={300} width={80} height={110} rx={6} fill={GLASS} stroke={WALL_DARK} strokeWidth={6} />
+        ))}
+        {/* kusen pintu */}
+        <rect x={dx - 100} y={290} width={200} height={290} fill={WALL_DARK} />
+        <rect x={dx - 100} y={290} width={200} height={290} fill="none" stroke="#6b3b22" strokeWidth={14} />
+      </g>
+      {/* daun pintu */}
+      {!gone ? (
+        <g opacity={doorIn * (1 - fall)} transform={`translate(${dx + 260 * (1 - doorIn) + fall * 60}, ${300 + fall * 180}) rotate(${fall * 70})`}>
+          <rect x={-92} y={0} width={184} height={276} rx={6} fill="#8a5232" />
+          <circle cx={60} cy={140} r={10} fill="#e0bf7a" />
+        </g>
+      ) : null}
+      {/* bekas pintu: garis putus + label */}
+      {dash > 0 ? (
+        <g opacity={dash}>
+          <rect x={dx - 90} y={298} width={180} height={276} rx={6} fill="none" stroke={C.neon} strokeWidth={6} strokeDasharray="16 12" />
+          <rect x={dx - 135} y={388} width={270} height={46} rx={10} fill={C.neon} />
+          <text x={dx} y={420} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={30} fill="#fff" style={{ filter: "drop-shadow(0 3px 6px rgba(0,0,0,0.8))" }}>
+            {p.texts?.missing ?? "HARTA TAK WAJAR"}
+          </text>
+        </g>
+      ) : null}
+      {/* kantong uang lewat bebas */}
+      {pass > 0
+        ? [0, 0.3, 0.6].map((d, i) => {
+            const t = Math.max(0, Math.min(1, (pass - d) / 0.5));
+            if (t <= 0 || t >= 1) return null;
+            return <MoneyBag key={i} x={dx - 40 + t * 520} y={520 - Math.abs(Math.sin(t * Math.PI * 3)) * 30} s={0.8} />;
+          })
+        : null}
+    </svg>
+  );
+};
+
+// ---------- angka turun: batang tinggi (from) lalu batang pendek (to) + panah turun ----------
+const NumberDrop: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const fromF = at(p.beats?.[0], 6);
+  const toF = at(p.beats?.[1], fromF + 40);
+  const base = 540;
+  const fromV = parseFloat((p.texts?.from ?? "5,3").replace(",", ".")) || 1;
+  const toV = parseFloat((p.texts?.to ?? "0,5").replace(",", ".")) || 0;
+  const maxH = 330;
+  const toH = Math.max(18, (maxH * toV) / fromV);
+  const a = sp(fromF - 4, 14);
+  const b = interpolate(frame, [toF, toF + 18], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const dim = interpolate(b, [0, 1], [1, 0.45]);
+  const arrow = sp(toF - 6, 12);
+  const big = sp(toF + 4, 10);
+  const unit = p.texts?.unit;
+  return (
+    <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ overflow: "visible" }}>
+      {unit ? (
+        <text x={480} y={70} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={44} fill="#fff" letterSpacing={2} opacity={sp(0, 14)}>
+          {unit}
+        </text>
+      ) : null}
+      <rect x={110} y={base} width={740} height={8} rx={4} fill="rgba(255,255,255,0.5)" />
+      {/* batang awal */}
+      <g opacity={dim}>
+        <rect x={190} y={base - maxH * a} width={200} height={maxH * a} rx={12} fill="#e9e2d4" />
+        <text x={290} y={base - maxH * a - 22} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={84} fill="#fff" opacity={a}>
+          {p.texts?.from ?? "5,3"}
+        </text>
+      </g>
+      <text x={290} y={base + 56} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={36} fill="#fff" opacity={a}>
+        {p.texts?.fromLabel ?? "2025"}
+      </text>
+      {/* panah turun */}
+      {arrow > 0 ? (
+        <g opacity={arrow} transform={`translate(480, ${200 + arrow * 60})`}>
+          <path d="M-14,-70 L14,-70 L14,0 L36,0 L0,50 L-36,0 L-14,0 Z" fill={C.neon} />
+        </g>
+      ) : null}
+      {/* batang akhir */}
+      <g opacity={b}>
+        <rect x={570} y={base - toH * b} width={200} height={toH * b} rx={10} fill={C.neon} />
+        <text x={670} y={base - toH - 30} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={84 + 50 * big} fill="#fff" style={{ filter: "drop-shadow(0 6px 12px rgba(0,0,0,0.6))" }}>
+          {p.texts?.to ?? "0,5"}
+        </text>
+        <text x={670} y={base + 56} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={36} fill="#fff">
+          {p.texts?.toLabel ?? "DES 2026"}
+        </text>
+      </g>
+    </svg>
+  );
+};
+
+// ---------- dapur disiapkan: kompor menyala, papan menu, lalu daftar cek dicentang ----------
+const KitchenPrep: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const fireF = at(p.beats?.[0], 20);
+  const menuF = at(p.beats?.[1], fireF + 20);
+  const checks = (p.texts?.checks ?? "Stok beras,Sanitasi,Jadwal masak").split(",").map((x) => x.trim());
+  const checkF = checks.map((_, i) => at(p.beats?.[2 + i], menuF + 30 + i * 20));
+  const build = sp(0, 14);
+  const fire = sp(fireF, 10);
+  const menu = sp(menuF, 12);
+  const listIn = sp(Math.min(...checkF) - 12, 14);
+  const steam = frame > fireF + 10;
+  return (
+    <div style={{ position: "relative", width: ANIM_W, height: ANIM_H }}>
+      <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+        <g opacity={build} transform={`translate(0, ${(1 - build) * 60})`}>
+          {/* meja dapur */}
+          <rect x={40} y={430} width={500} height={34} rx={8} fill="#c9a46a" />
+          <rect x={60} y={464} width={460} height={130} rx={8} fill="#8a5232" />
+          {/* kompor */}
+          <rect x={110} y={400} width={360} height={36} rx={8} fill="#2b2b2b" />
+          {[200, 380].map((x) => (
+            <ellipse key={x} cx={x} cy={404} rx={56} ry={10} fill="#555" />
+          ))}
+          {fire > 0 ? [200, 380].map((x, i) => <Flame key={x} x={x} y={404} s={0.5 * fire} seed={i + 1} frame={frame} />) : null}
+          {/* panci */}
+          <rect x={140} y={300} width={120} height={92} rx={14} fill="#c0c6cc" />
+          <rect x={128} y={292} width={144} height={16} rx={8} fill="#9aa3ab" />
+          <rect x={330} y={322} width={100} height={70} rx={12} fill="#c0c6cc" />
+          <rect x={320} y={314} width={120} height={14} rx={7} fill="#9aa3ab" />
+          {steam
+            ? [170, 230, 360, 400].map((x, i) => {
+                const t = ((frame - fireF + i * 9) % 40) / 40;
+                return <circle key={x} cx={x + Math.sin(t * 6 + i) * 10} cy={280 - t * 120} r={12 + t * 18} fill="rgba(255,255,255,0.35)" opacity={1 - t} />;
+              })
+            : null}
+        </g>
+        {/* papan menu */}
+        {menu > 0 ? (
+          <g opacity={menu} transform={`translate(290, ${150}) scale(${menu}) translate(-290, -150)`}>
+            <rect x={150} y={60} width={280} height={180} rx={14} fill="#1f2a24" stroke="#c9a46a" strokeWidth={8} />
+            <text x={290} y={108} textAnchor="middle" fontFamily={FONT} fontWeight={900} fontSize={32} fill="#fff">
+              {p.texts?.menu ?? "MENU HARI INI"}
+            </text>
+            {[140, 175, 210].map((y, i) => (
+              <rect key={y} x={180} y={y - 10} width={[200, 170, 190][i]} height={12} rx={6} fill="rgba(255,255,255,0.55)" />
+            ))}
+          </g>
+        ) : null}
+      </svg>
+      {/* daftar cek */}
+      <div
+        style={{
+          position: "absolute",
+          left: 580,
+          top: 150,
+          width: 360,
+          opacity: listIn,
+          transform: `translateX(${(1 - listIn) * 80}px)`,
+          display: "flex",
+          flexDirection: "column",
+          gap: 22,
+        }}
+      >
+        {checks.map((c, i) => {
+          const a = sp(checkF[i], 10);
+          return (
+            <div
+              key={i}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 18,
+                background: "#1c1c1c",
+                border: `4px solid ${a > 0.5 ? C.neon : "rgba(255,255,255,0.3)"}`,
+                borderRadius: 20,
+                padding: "16px 20px",
+              }}
+            >
+              <div
+                style={{
+                  width: 56,
+                  height: 56,
+                  flexShrink: 0,
+                  borderRadius: 14,
+                  background: a > 0 ? C.neon : "transparent",
+                  border: `4px solid ${C.neon}`,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  transform: `scale(${0.6 + 0.4 * Math.min(1, a + 0.0001)})`,
+                }}
+              >
+                {a > 0 ? <Icon name="Check" size={40} color="#fff" /> : null}
+              </div>
+              <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 40, color: "#fff", lineHeight: 1.05, textShadow: SHADOW }}>{c}</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 export const animHeight = (p: { tags?: unknown[]; compact?: boolean }) => ANIM_H + (p.tags?.length && !p.compact ? 128 : 0);
 
 export const AnimBody: React.FC<{ p: AnimProps }> = ({ p }) => {
@@ -942,6 +1227,14 @@ export const AnimBody: React.FC<{ p: AnimProps }> = ({ p }) => {
         return <CourtGavel p={p} />;
       case "hold-promise":
         return <HoldPromise p={p} />;
+      case "wealth-vs-salary":
+        return <WealthVsSalary p={p} />;
+      case "door-missing":
+        return <DoorMissing p={p} />;
+      case "number-drop":
+        return <NumberDrop p={p} />;
+      case "kitchen-prep":
+        return <KitchenPrep p={p} />;
     }
   })();
   return (

@@ -144,6 +144,10 @@ penuh lain lalu kembali. Pembicara TIDAK harus selalu tampil.
   | `evidence-missing` | [tampil, dicari] | kantong `texts.label` di sebelah kantong kosong bergaris putus + "?", kaca pembesar mencari. `texts.missing` |
   | `court-gavel` | [ketuk] | meja pengadilan + barang bukti, palu mengetuk + gelombang. `texts`: label, place |
   | `hold-promise` | [masyarakat muncul, pegang] | gelembung omongan (`texts.quote`, `who`) ditarik turun ke genggaman "SAYA" (`me`) + barisan `crowd` — sudut pandang "kita pegang omongan itu" |
+  | `wealth-vs-salary` | [gaji, harta naik] | batang `left` (GAJI SETAHUN) kecil + garis batas, batang `right` (KENAIKAN HARTA) tumbuh jauh melewatinya + kantong uang. `texts.mult` (mis. "10×") muncul besar setelahnya |
+  | `door-missing` | [UU ada, nggak dipasang] | gedung `texts.law` (UU PERAMPASAN ASET), daun pintu jatuh → kusen kosong garis putus `texts.missing` (HARTA TAK WAJAR), kantong uang lewat bebas |
+  | `number-drop` | [angka awal, angka akhir] | batang tinggi `texts.from` (label `fromLabel`) → panah turun → batang pendek `to` (label `toLabel`), tinggi sebanding. `texts.unit` = judul di atas (mis. "IPMS MBG") |
+  | `kitchen-prep` | [kompor, menu, cek1, cek2, cek3] | meja dapur + kompor menyala + uap, papan `texts.menu`, lalu daftar `texts.checks` ("Stok beras,Sanitasi,Jadwal masak") dicentang satu per satu di beats[2..] |
   Adegan baru: tambah di `src/broll/anim.tsx` + `ANIM_SCENES/ANIM_BEATS/ANIM_SFX` di `pipeline/plan.py`.
   ```json
   { "start": 12.75, "end": 20.4, "kind": "anim", "scene": "house-fire-rebuild", "in": "whip",
