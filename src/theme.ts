@@ -5,12 +5,33 @@ const { fontFamily } = loadFont("normal", {
   subsets: ["latin"],
 });
 
-export const FONT = fontFamily;
+export let FONT = fontFamily;
 
 import { loadFont as loadAnton } from "@remotion/google-fonts/Anton";
 import { loadFont as loadScript } from "@remotion/google-fonts/Yellowtail";
-export const FONT_BLOCK = loadAnton("normal", { weights: ["400"], subsets: ["latin"] }).fontFamily;
-export const FONT_SCRIPT = loadScript("normal", { weights: ["400"], subsets: ["latin"] }).fontFamily;
+import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
+const ANTON = loadAnton("normal", { weights: ["400"], subsets: ["latin"] }).fontFamily;
+const YELLOWTAIL = loadScript("normal", { weights: ["400"], subsets: ["latin"] }).fontFamily;
+// permintaan user 29-12-2026: SEMUA tulisan pakai Inter Bold (bukan serif)
+const INTER = loadInter("normal", { weights: ["700", "800"], subsets: ["latin"] }).fontFamily;
+export const FONT_SERIF = INTER; // nama lama dipertahankan; isinya Inter
+export const FONT_CAP = INTER;
+// font tipografi besar: ikut gaya (applyStyle). `let` = live binding, importer ikut berubah.
+export let FONT_BLOCK = ANTON;
+export let FONT_SCRIPT = YELLOWTAIL;
+
+// Gaya tampilan. "editorial" (default, dari referensi TikTok user 29-12-2026): judul serif kapital
+// dalam blok miring, pengantar miring, subtitle pil putih, stiker, polaroid berita, kertas abu.
+// "classic" = gaya lama (neon/Anton, subtitle per kata besar).
+export const ST = { editorial: true };
+export const PAPER = "#d9d6cf"; // kertas abu-abu
+export const INK = "#141414";
+export const applyStyle = (name?: string) => {
+  ST.editorial = (name ?? "editorial") !== "classic";
+  FONT_BLOCK = ST.editorial ? INTER : ANTON;
+  FONT_SCRIPT = ST.editorial ? INTER : YELLOWTAIL;
+  FONT = ST.editorial ? INTER : fontFamily;
+};
 
 export const C = {
   neon: "#C8FF2E", // warna aksen utama (nama lama "neon"; bisa kuning lewat palet)

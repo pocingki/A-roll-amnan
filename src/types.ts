@@ -85,6 +85,7 @@ export type Broll =
       caption?: string; // keterangan kecil
       focus?: string; // object-position CSS, default "50% 25%" (wajah)
       contain?: boolean; // true = gambar utuh (screenshot), false = isi penuh kartu
+      blur?: number; // px blur foto (sensor wajah, mis. 28); nama tetap tampil
     })
   | (BrollBase & {
       type: "anim"; // animasi ilustrasi sesuai ucapan (rumah terbakar, sekolah diperbaiki, cap disetujui, ...)
@@ -122,7 +123,7 @@ export type Pill = {
   notes?: { text: string; start: number; end: number }[];
 };
 
-export type MotionBgStyle = "spotlight" | "neon" | "particles";
+export type MotionBgStyle = "spotlight" | "neon" | "particles" | "paper";
 
 export type Background = {
   start: number;
@@ -136,7 +137,19 @@ export type Background = {
 };
 
 // ---- Cutaway: potongan layar penuh, pembicara tidak tampil (gaya referensi shafinacademy) ----
-export type Transition = "cut" | "flash" | "zoom" | "whip" | "glitch";
+export type Transition = "cut" | "flash" | "zoom" | "whip" | "glitch" | "bar";
+// stiker gaya editorial: ikon lucide atau foto (src) berbingkai putih, miring, bergoyang pelan
+export type Sticker = {
+  start: number;
+  end: number;
+  icon?: string;
+  src?: string; // path di public/ (diisi pipeline dari `file`)
+  round?: boolean; // foto dipotong lingkaran (orang)
+  pos?: "bl" | "br" | "tl" | "tr" | "ml" | "mr";
+  size?: number; // px, default 230
+  label?: string;
+  blur?: number;
+};
 export type KineticLine = {
   text: string;
   style?: "big" | "small" | "script" | "block" | "highlight"; // block = kapital kondensasi; highlight = teks gelap di blok warna
@@ -204,6 +217,8 @@ export type RenderProps = {
   voice: string; // path di dalam public/
   person: Person | null; // null = mode VO (suara saja, layar penuh motion grafik)
   palette?: "neon" | "yellow" | "pas"; // warna aksen (default neon hijau)
+  style?: "editorial" | "classic"; // gaya tampilan (default editorial)
+  stickers?: Sticker[]; // stiker ikon/foto berbingkai putih di sudut
   logo?: { src: string; height: number } | null; // logo channel tengah atas
   cutFx?: number[]; // detik sambungan klip yang diberi transisi zoom-blur (diisi pipeline)
   pills?: Pill[]; // label rubrik; boleh beberapa kali muncul

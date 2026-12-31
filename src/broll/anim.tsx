@@ -2,6 +2,9 @@ import React from "react";
 import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { C, FONT, SHADOW } from "../theme";
 import { Icon } from "../components/Icon";
+import { Human, SCENES2, TALL_H, TALL_SCENES as TALL2 } from "./anim2";
+import { SCENES3 } from "./anim3";
+const TALL_SCENES = { has: (s?: string) => !!s && (TALL2.has(s) || s in SCENES3) };
 
 // Animasi ilustrasi (SVG) yang mengikuti ucapan. Kanvas desain 960 x 640.
 // Tiap adegan menerima `beats` (detik absolut: kapan aksi utama terjadi) dan `tags`
@@ -22,7 +25,26 @@ export type AnimScene =
   | "wealth-vs-salary"
   | "door-missing"
   | "number-drop"
-  | "kitchen-prep";
+  | "kitchen-prep"
+  | "harbor-build"
+  | "tv-news"
+  | "family-table"
+  | "deal-handshake"
+  | "lng-plant"
+  | "worker-crowd"
+  | "long-road"
+  | "local-economy"
+  | "thanks-workers"
+  | "leaked-list"
+  | "midnight-meeting"
+  | "data-edit"
+  | "staff-order"
+  | "knock-ignored"
+  | "world-react"
+  | "loud-soft"
+  | "mosque-gather"
+  | "mosque-coop"
+  | "mosque-kiosk";
 export const ANIM_SCENES: AnimScene[] = [
   "house-fire-rebuild",
   "school-repair",
@@ -40,6 +62,25 @@ export const ANIM_SCENES: AnimScene[] = [
   "door-missing",
   "number-drop",
   "kitchen-prep",
+  "harbor-build",
+  "tv-news",
+  "family-table",
+  "deal-handshake",
+  "lng-plant",
+  "worker-crowd",
+  "long-road",
+  "local-economy",
+  "thanks-workers",
+  "leaked-list",
+  "midnight-meeting",
+  "data-edit",
+  "staff-order",
+  "knock-ignored",
+  "world-react",
+  "loud-soft",
+  "mosque-gather",
+  "mosque-coop",
+  "mosque-kiosk",
 ];
 
 export type AnimProps = {
@@ -1198,7 +1239,72 @@ const KitchenPrep: React.FC<{ p: AnimProps }> = ({ p }) => {
   );
 };
 
-export const animHeight = (p: { tags?: unknown[]; compact?: boolean }) => ANIM_H + (p.tags?.length && !p.compact ? 128 : 0);
+// ---------- dermaga dibangun di teluk: patok pertama dipukul, kapal sandar, pekerja lokal muncul ----------
+const HarborBuild: React.FC<{ p: AnimProps }> = ({ p }) => {
+  const { frame, at, sp } = useT(p.start);
+  const stakeF = at(p.beats?.[0], 30);
+  const shipF = at(p.beats?.[1], stakeF + 60);
+  const workF = at(p.beats?.[2], shipF + 30);
+  const sea = 430;
+  const build = interpolate(frame, [0, Math.max(10, stakeF - 6)], [0.25, 0.55], clamp);
+  const rest = interpolate(frame, [stakeF + 10, shipF], [0.55, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const deckW = 560 * (frame < stakeF + 10 ? build : rest);
+  // palu memukul patok
+  const hit = frame >= stakeF - 8 && frame < stakeF + 10;
+  const ham = hit ? interpolate(frame, [stakeF - 8, stakeF, stakeF + 10], [-50, 10, -30], clamp) : -40;
+  const sink = interpolate(frame, [stakeF, stakeF + 4], [0, 26], clamp);
+  const ring = interpolate(frame, [stakeF, stakeF + 18], [0, 1], clamp);
+  const shipX = interpolate(frame, [shipF - 40, shipF], [1100, 640], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const bob = Math.sin(frame / 10) * 4;
+  const workers = [0, 1, 2].map((i) => sp(workF + i * 6, 11));
+  return (
+    <svg width={ANIM_W} height={ANIM_H} viewBox={`0 0 ${ANIM_W} ${ANIM_H}`} style={{ overflow: "visible" }}>
+      {/* daratan + laut */}
+      <path d={`M0,${sea - 40} L260,${sea - 40} L300,${sea} L0,${sea} Z`} fill="#c9a46a" />
+      <rect x={0} y={sea} width={ANIM_W} height={ANIM_H - sea + 40} fill="#1f4e6b" />
+      {[0, 1, 2, 3].map((i) => (
+        <path key={i} d={`M${((i * 260 + frame * 2) % 1100) - 120},${sea + 50 + i * 40} q30,-14 60,0 t60,0`} stroke="rgba(255,255,255,0.35)" strokeWidth={5} fill="none" />
+      ))}
+      {/* dermaga tumbuh */}
+      <rect x={240} y={sea - 46} width={deckW} height={22} rx={4} fill="#8a5232" />
+      {Array.from({ length: Math.max(1, Math.floor(deckW / 70)) }).map((_, i) => (
+        <rect key={i} x={262 + i * 70} y={sea - 26} width={14} height={90} fill="#5e3820" />
+      ))}
+      {/* patok pertama + palu */}
+      <g transform={`translate(${240 + Math.min(deckW, 300)}, ${sea - 46})`}>
+        <rect x={-10} y={-70 + sink} width={20} height={96} fill={C.neon} />
+        {ring > 0 && ring < 1 ? <ellipse cx={0} cy={-20} rx={40 + ring * 90} ry={(40 + ring * 90) * 0.35} fill="none" stroke="#fff" strokeWidth={5} opacity={1 - ring} /> : null}
+        {frame < stakeF + 24 ? (
+          <g transform={`translate(0, ${-110 + sink}) rotate(${ham})`}>
+            <rect x={-6} y={-10} width={12} height={90} fill="#c9a46a" transform="rotate(90) translate(-10,-80)" />
+            <rect x={-34} y={-24} width={68} height={40} rx={6} fill="#555" />
+          </g>
+        ) : null}
+      </g>
+      {/* kapal sandar */}
+      <g transform={`translate(${shipX}, ${sea - 30 + bob})`}>
+        <path d="M-40,0 L300,0 L260,70 L0,70 Z" fill="#e9e2d4" />
+        <rect x={40} y={-70} width={150} height={70} rx={6} fill="#f2f2f2" />
+        {[60, 110, 160].map((x) => (
+          <rect key={x} x={x} y={-56} width={28} height={24} rx={4} fill={GLASS} />
+        ))}
+        <rect x={130} y={-120} width={22} height={50} fill={C.neon} />
+        <rect x={-40} y={20} width={340} height={10} fill={C.neon} />
+      </g>
+      {/* pekerja lokal di dermaga */}
+      {workers.map((a, i) =>
+        a > 0 ? (
+          <g key={i} opacity={a} transform={`translate(${300 + i * 80}, ${sea - 46 + (1 - a) * 40}) scale(0.8)`}>
+            <Human x={0} y={0} s={0.9} shirt={i === 1 ? C.neon : "#2f4a6d"} hat="helmet" vest frame={frame} seed={i} armR={i === 1 ? 140 + Math.sin(frame / 4) * 15 : 10} />
+          </g>
+        ) : null,
+      )}
+    </svg>
+  );
+};
+
+export const animHeight = (p: { tags?: unknown[]; compact?: boolean; scene?: string }) =>
+  (p.scene && TALL_SCENES.has(p.scene) ? TALL_H : ANIM_H) + (p.tags?.length && !p.compact ? 128 : 0);
 
 export const AnimBody: React.FC<{ p: AnimProps }> = ({ p }) => {
   const s = (() => {
@@ -1235,11 +1341,17 @@ export const AnimBody: React.FC<{ p: AnimProps }> = ({ p }) => {
         return <NumberDrop p={p} />;
       case "kitchen-prep":
         return <KitchenPrep p={p} />;
+      case "harbor-build":
+        return <HarborBuild p={p} />;
+      default: {
+        const S2 = SCENES2[p.scene as keyof typeof SCENES2] ?? SCENES3[p.scene as keyof typeof SCENES3];
+        return S2 ? <S2 p={p} /> : null;
+      }
     }
   })();
   return (
     <div style={{ width: ANIM_W, display: "flex", flexDirection: "column", alignItems: "center" }}>
-      <div style={{ width: ANIM_W, height: ANIM_H, position: "relative" }}>
+      <div style={{ width: ANIM_W, height: TALL_SCENES.has(p.scene) ? TALL_H : ANIM_H, position: "relative" }}>
         {s}
         {p.tags?.length && p.compact ? <Tags p={p} /> : null}
       </div>

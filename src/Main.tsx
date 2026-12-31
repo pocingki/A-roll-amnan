@@ -10,7 +10,8 @@ import { Cta, ProgressBar } from "./components/Extras";
 import { BrollScene } from "./broll/Scene";
 import { CutawayScene } from "./components/Cutaway";
 import { personBox } from "./layout";
-import { SAFE, applyPalette, sec } from "./theme";
+import { SAFE, applyPalette, applyStyle, sec } from "./theme";
+import { StickerLayer } from "./components/Sticker";
 import { SafeZones } from "./components/SafeZones";
 import { PillBar, PILL_H } from "./components/Pill";
 import { Logo } from "./components/Logo";
@@ -89,6 +90,7 @@ const Shift: React.FC<{ y: number; children: React.ReactNode }> = ({ y, children
 
 export const Main: React.FC<RenderProps> = (p) => {
   applyPalette(p.palette); // harus sebelum komponen lain membaca warna C
+  applyStyle(p.style);
   const { fps, durationInFrames } = useVideoConfig();
   const box = p.person ? personBox(p.person, p.headWidth) : null;
   // subtitle tepat di atas kepala (di luar zona caption/profil TikTok di bawah);
@@ -107,38 +109,44 @@ export const Main: React.FC<RenderProps> = (p) => {
       </CutFx>
 
       {p.headlines.map((h, i) => (
-        <Sequence key={`h${i}`} from={sec(h.start, fps)} durationInFrames={Math.max(1, sec(h.end - h.start, fps))} layout="none">
+        <Sequence key={`h${i}`} from={sec(h.start, fps)} durationInFrames={Math.max(1, sec(h.end, fps) - sec(h.start, fps))} layout="none">
           <Shift y={pillShift(h.start)}><Headline h={h} /></Shift>
         </Sequence>
       ))}
 
       {p.stepTracker ? (
-        <Sequence from={sec(p.stepTracker.start, fps)} durationInFrames={Math.max(1, sec(p.stepTracker.end - p.stepTracker.start, fps))} layout="none">
+        <Sequence from={sec(p.stepTracker.start, fps)} durationInFrames={Math.max(1, sec(p.stepTracker.end, fps) - sec(p.stepTracker.start, fps))} layout="none">
           <Shift y={pillShift(p.stepTracker.start)}><StepTracker st={p.stepTracker} offset={p.stepTracker.start} /></Shift>
         </Sequence>
       ) : null}
 
       {p.broll.map((b, i) => (
-        <Sequence key={`b${i}`} from={sec(b.start, fps)} durationInFrames={Math.max(1, sec(b.end - b.start, fps))}>
+        <Sequence key={`b${i}`} from={sec(b.start, fps)} durationInFrames={Math.max(1, sec(b.end, fps) - sec(b.start, fps))}>
           <BrollScene b={b} areaBottom={graphicsBottom} topOffset={pillShift(b.start)} centered={!p.person} />
         </Sequence>
       ))}
 
       {p.cta ? (
-        <Sequence from={sec(p.cta.start, fps)} durationInFrames={Math.max(1, sec(p.cta.end - p.cta.start, fps))} layout="none">
+        <Sequence from={sec(p.cta.start, fps)} durationInFrames={Math.max(1, sec(p.cta.end, fps) - sec(p.cta.start, fps))} layout="none">
           <Cta cta={p.cta} />
         </Sequence>
       ) : null}
 
+      {(p.stickers ?? []).map((s, i) => (
+        <Sequence key={`st${i}`} from={sec(s.start, fps)} durationInFrames={Math.max(1, sec(s.end, fps) - sec(s.start, fps))} layout="none">
+          <StickerLayer s={s} i={i} />
+        </Sequence>
+      ))}
+
       {(p.cutaways ?? []).map((c, i) => (
-        <Sequence key={`c${i}`} from={sec(c.start, fps)} durationInFrames={Math.max(1, sec(c.end - c.start, fps))}>
+        <Sequence key={`c${i}`} from={sec(c.start, fps)} durationInFrames={Math.max(1, sec(c.end, fps) - sec(c.start, fps))}>
           <CutawayScene cw={c} />
         </Sequence>
       ))}
 
       {/* pill rubrik tetap di atas cutaway */}
       {pills.map((x, i) => (
-        <Sequence key={`p${i}`} from={sec(x.start, fps)} durationInFrames={Math.max(1, sec(x.end - x.start, fps))} layout="none">
+        <Sequence key={`p${i}`} from={sec(x.start, fps)} durationInFrames={Math.max(1, sec(x.end, fps) - sec(x.start, fps))} layout="none">
           <PillBar pill={x} />
         </Sequence>
       ))}

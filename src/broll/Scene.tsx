@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Broll } from "../types";
-import { C, FONT, SAFE, SHADOW } from "../theme";
+import { C, FONT, SAFE, SHADOW , ST, FONT_SERIF, INK } from "../theme";
 import { BrollBody } from "./bodies";
 import { animHeight } from "./anim";
 
@@ -60,7 +60,7 @@ export const BrollScene: React.FC<{ b: Broll; areaBottom: number; topOffset?: nu
         <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", textShadow: SHADOW, transform: `translateY(${interpolate(enter, [0, 1], [80, 0])}px)` }}>
           {b.heading ? (
             <div style={{ height: headH, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: `0 ${SAFE.right}px`, color: C.white, fontSize: b.heading.length > 26 ? 52 : 60, fontWeight: 800, lineHeight: 1.1, opacity: head }}>
-              {b.heading}
+              {ST.editorial ? <EdHeading text={b.heading} /> : b.heading}
             </div>
           ) : null}
           <div style={{ height: designHeight(b) * f, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -98,7 +98,7 @@ export const BrollScene: React.FC<{ b: Broll; areaBottom: number; topOffset?: nu
             transform: `translateY(${interpolate(head, [0, 1], [30, 0])}px)`,
           }}
         >
-          {b.heading}
+          {ST.editorial ? <EdHeading text={b.heading} /> : b.heading}
         </div>
       ) : null}
       <div
@@ -122,3 +122,24 @@ export const BrollScene: React.FC<{ b: Broll; areaBottom: number; topOffset?: nu
     </AbsoluteFill>
   );
 };
+
+// judul kecil B-roll gaya editorial: serif miring hitam di label putih, sedikit miring
+const EdHeading: React.FC<{ text: string }> = ({ text }) => (
+  <span
+    style={{
+      display: "inline-block",
+      fontFamily: FONT_SERIF,
+      fontStyle: "normal",
+      fontWeight: 800,
+      fontSize: text.length > 26 ? 44 : 50,
+      color: INK,
+      background: "#fff",
+      padding: "2px 22px 8px",
+      boxShadow: "0 10px 24px rgba(0,0,0,0.35)",
+      textShadow: "none",
+      lineHeight: 1.15,
+    }}
+  >
+    {text}
+  </span>
+);

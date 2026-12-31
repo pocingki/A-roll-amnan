@@ -1,7 +1,7 @@
 import React from "react";
 import { Easing, Img, OffthreadVideo, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Broll } from "../types";
-import { C, toneColor, txt } from "../theme";
+import { C, toneColor, txt , ST, FONT_SERIF } from "../theme";
 import { Icon } from "../components/Icon";
 import { AnimBody } from "./anim";
 
@@ -37,7 +37,8 @@ const Stat: React.FC<{ b: Of<"stat"> }> = ({ b }) => {
   const { frame, fps, sp } = useAnim();
   const dur = (b.end - b.start) * fps;
   const p = interpolate(frame, [6, Math.max(12, dur * 0.55)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
-  const shown = Math.round(b.value * p).toLocaleString("id-ID");
+  const dec = (String(b.value).split(".")[1] ?? "").length; // 20.9 → "20,9"
+  const shown = dec ? (b.value * p).toLocaleString("id-ID", { minimumFractionDigits: dec, maximumFractionDigits: dec }) : Math.round(b.value * p).toLocaleString("id-ID");
   const icon = sp(0, 10);
   const label = sp(12);
   return (
@@ -223,10 +224,12 @@ const Statement: React.FC<{ b: Of<"statement"> }> = ({ b }) => {
             key={i}
             style={{
               display: "inline-block",
-              color: isHl ? txt(C.neon) : C.white,
-              fontSize: words.length > 10 ? 80 : 100,
-              fontWeight: 800,
+              color: isHl ? (ST.editorial ? C.onAccent : txt(C.neon)) : C.white,
+              fontSize: (words.length > 10 ? 80 : 100) * (ST.editorial ? 0.92 : 1),
+              fontWeight: ST.editorial ? 900 : 800,
+              fontFamily: ST.editorial ? FONT_SERIF : undefined,
               lineHeight: 1.12,
+              ...(ST.editorial && isHl ? { background: C.neon, padding: "0 14px 6px", transform: `translateY(${interpolate(a, [0, 1], [50, 0])}px)` } : {}),
               opacity: a,
               transform: `translateY(${interpolate(a, [0, 1], [50, 0])}px)`,
               textShadow: isHl ? `0 0 34px ${C.neonGlow}` : "none",
@@ -288,8 +291,8 @@ const Photo: React.FC<{ b: Of<"photo"> }> = ({ b }) => {
   const lab = sp(10, 11);
   const isVideo = /\.(mp4|mov|webm)$/i.test(b.src);
   const fit = b.contain ? "contain" : "cover";
-  const media: React.CSSProperties = { width: "100%", height: "100%", objectFit: fit, objectPosition: b.focus ?? "50% 25%" };
-  const z = 1 + frame * 0.0008;
+  const media: React.CSSProperties = { width: "100%", height: "100%", objectFit: fit, objectPosition: b.focus ?? "50% 25%", filter: b.blur ? `blur(${b.blur}px)` : undefined };
+  const z = 1 + frame * 0.0008 + (b.blur ? 0.12 : 0); // blur: perbesar sedikit supaya tepi buram tidak tembus
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 920 }}>
       <div

@@ -36,6 +36,8 @@ PUBLIC = ROOT / "public"
 WORK = PUBLIC / "work"
 OUTPUT = ROOT / "output"
 NPX = "npx.cmd" if os.name == "nt" else "npx"
+# folder Google Drive (untuk kerja dari HP): bahan di masuk/, hasil render disalin ke hasil/
+DRIVE = Path(os.environ.get("PF_DRIVE", "G:/My Drive/Podcast Factory"))
 
 
 def slug(s: str) -> str:
@@ -223,6 +225,11 @@ def cmd_render(a: argparse.Namespace) -> None:
     raw.unlink(missing_ok=True)
     print(f"Selesai dalam {time.time() - t0:.0f} dtk → {out}")
     frame0_check(a.job, out)
+    if (DRIVE / "hasil").is_dir():
+        import shutil
+        dst = DRIVE / "hasil" / out.name
+        shutil.copy2(out, dst)
+        print(f"Disalin ke Google Drive → {dst}")
     _hook_report(json.loads((WORK / a.job / "meta.json").read_text(encoding="utf-8")))
 
 

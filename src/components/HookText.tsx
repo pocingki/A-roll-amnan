@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { C, FONT, SAFE, SHADOW } from "../theme";
+import { C, FONT, FONT_SERIF, SAFE, SHADOW, ST } from "../theme";
 
 // Teks hook besar di atas kepala, terlihat penuh sejak frame 0 sampai `end` (≈ detik 3).
 // `*kata*` = disorot kotak warna aksen. Ukuran huruf otomatis supaya muat di area aman.
@@ -20,7 +20,7 @@ const parse = (text: string): Tok[] => {
 };
 
 const wrap = (toks: Tok[], fs: number, maxW: number) => {
-  const cw = fs * 0.56; // lebar rata-rata huruf (font tebal)
+  const cw = fs * (ST.editorial ? 0.74 : 0.56); // lebar rata-rata huruf (serif kapital lebih lebar)
   const lines: Tok[][] = [];
   let cur: Tok[] = [];
   let len = 0;
@@ -69,10 +69,11 @@ export const HookText: React.FC<{ text: string; end: number; bottom: number }> =
           justifyContent: "center",
           opacity: out,
           transform: `scale(${settle})`,
-          fontFamily: FONT,
+          fontFamily: ST.editorial ? FONT_SERIF : FONT,
           fontWeight: 900,
           fontSize: fs,
-          lineHeight: 1.12,
+          lineHeight: ST.editorial ? 1.18 : 1.12,
+          textTransform: ST.editorial ? "uppercase" : undefined,
           color: C.white,
           textShadow: SHADOW,
           textAlign: "center",
@@ -84,7 +85,7 @@ export const HookText: React.FC<{ text: string; end: number; bottom: number }> =
               <React.Fragment key={j}>
                 {j ? " " : ""}
                 {t.hi ? (
-                  <span style={{ background: C.neon, padding: "0 14px", borderRadius: 14, textShadow: "none", boxShadow: "0 10px 30px rgba(0,0,0,0.45)" }}>{t.w}</span>
+                  <span style={{ background: C.neon, color: C.onAccent, padding: ST.editorial ? "0 16px 4px" : "0 14px", borderRadius: ST.editorial ? 4 : 14, textShadow: "none", boxShadow: "0 10px 30px rgba(0,0,0,0.45)", display: ST.editorial ? "inline-block" : undefined, transform: undefined }}>{t.w}</span>
                 ) : (
                   t.w
                 )}

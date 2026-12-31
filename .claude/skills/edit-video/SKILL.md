@@ -13,6 +13,11 @@ Argumen opsional: `$ARGUMENTS` = nama file video dan/atau script.
 
 ## 1. Cari bahan
 
+- **Google Drive (kerja dari HP)**: cek dulu `G:/My Drive/Podcast Factory/masuk/` — video, script
+  `.txt`, dan footage (`masuk/footage/`) yang user upload dari HP. Salin bahan baru ke `input/`
+  (footage → `input/footage/`) lalu lanjut seperti biasa. Hasil render otomatis tersalin ke
+  `G:/My Drive/Podcast Factory/hasil/`. User di HP tidak bisa melihat file PC: laporkan nama file
+  yang ditemukan dan kirim gambar cek (still/frame0) hanya sebagai deskripsi.
 - VO (suara saja + brief bos): `input/vo/` → pakai `prepare --audio` (lihat "Mode VO" di reference.md).
 - Video: argumen user, atau `input/*.mp4`, atau `*.mp4` di root. Folder `referensi/` berisi video
   contoh gaya, bukan bahan edit. Kalau ada beberapa kandidat, tanya user yang mana.

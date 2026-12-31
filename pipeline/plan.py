@@ -7,21 +7,21 @@ import subprocess
 from pathlib import Path
 
 FPS = 30
-MOTION_BG = {"spotlight", "neon", "particles"}
+MOTION_BG = {"spotlight", "neon", "particles", "paper"}
 # gaya per brand: "pas" = PAS Newsroom (merah + logo), "pribadi" = akun pribadi (merah, tanpa logo)
 BRANDS = {
     "pribadi": {"palette": "pas", "logo": None},
     "pas": {"palette": "pas", "logo": {"file": "input/footage/PAS NEWSROOM WHITE LOGO.png", "height": 125}},
 }
 CUTAWAY_KINDS = {"footage", "kinetic", "object", "quote", "logos", "anim"}
-TRANSITIONS = {"cut", "flash", "zoom", "whip", "glitch"}
+TRANSITIONS = {"cut", "flash", "zoom", "whip", "glitch", "bar"}
 LINE_STYLES = {"big", "small", "script", "block", "highlight"}
 # Batas huruf per baris supaya teks tetap besar & di dalam bingkai/area aman (lihat TEXT_W di Cutaway.tsx)
 LINE_MAX_CHARS = {"block": 9, "big": 14, "script": 16, "small": 24, "highlight": 14}
 BROLL_TYPES = {"stat", "checklist", "locations", "timeline", "warning", "compare", "statement", "icons", "phone", "photo", "anim"}
-ANIM_SCENES = {"house-fire-rebuild", "school-repair", "budget-stamp", "calendar", "truck-delivery", "factory", "house-wait", "evidence-swap", "police-lineup", "evidence-missing", "court-gavel", "hold-promise", "wealth-vs-salary", "door-missing", "number-drop", "kitchen-prep"}
-ANIM_BEATS = {"house-fire-rebuild": 2, "school-repair": 2, "budget-stamp": 2, "calendar": 1, "truck-delivery": 1, "factory": 2, "house-wait": 0, "evidence-swap": 2, "police-lineup": 2, "evidence-missing": 2, "court-gavel": 1, "hold-promise": 2, "wealth-vs-salary": 2, "door-missing": 2, "number-drop": 2, "kitchen-prep": 2}
-ANIM_SFX = {"house-fire-rebuild": [("impact", 0.3), ("pop", 0.3)], "school-repair": [("tick", 0.3), ("ding", 0.3)], "budget-stamp": [("pop", 0.25), ("impact", 0.45)], "calendar": [("tick", 0.3)], "truck-delivery": [("pop", 0.3)], "factory": [("pop", 0.25), ("pop", 0.25)], "house-wait": [], "evidence-swap": [("whoosh", 0.35), ("pop", 0.3)], "police-lineup": [("pop", 0.3), ("whoosh", 0.3)], "evidence-missing": [("pop", 0.25), ("tick", 0.3)], "court-gavel": [("impact", 0.5)], "hold-promise": [("pop", 0.3), ("impact", 0.4)], "wealth-vs-salary": [("pop", 0.3), ("riser", 0.3)], "door-missing": [("pop", 0.3), ("impact", 0.4)], "number-drop": [("pop", 0.3), ("impact", 0.4)], "kitchen-prep": [("whoosh", 0.3), ("pop", 0.3), ("ding", 0.3), ("ding", 0.3), ("ding", 0.3)]}
+ANIM_SCENES = {"house-fire-rebuild", "school-repair", "budget-stamp", "calendar", "truck-delivery", "factory", "house-wait", "evidence-swap", "police-lineup", "evidence-missing", "court-gavel", "hold-promise", "wealth-vs-salary", "door-missing", "number-drop", "kitchen-prep", "harbor-build", "tv-news", "family-table", "deal-handshake", "lng-plant", "worker-crowd", "long-road", "local-economy", "thanks-workers", "leaked-list", "midnight-meeting", "data-edit", "staff-order", "knock-ignored", "world-react", "loud-soft", "mosque-gather", "mosque-coop", "mosque-kiosk"}
+ANIM_BEATS = {"house-fire-rebuild": 2, "school-repair": 2, "budget-stamp": 2, "calendar": 1, "truck-delivery": 1, "factory": 2, "house-wait": 0, "evidence-swap": 2, "police-lineup": 2, "evidence-missing": 2, "court-gavel": 1, "hold-promise": 2, "wealth-vs-salary": 2, "door-missing": 2, "number-drop": 2, "kitchen-prep": 2, "harbor-build": 2, "tv-news": 2, "family-table": 2, "deal-handshake": 2, "lng-plant": 3, "worker-crowd": 1, "long-road": 1, "local-economy": 2, "thanks-workers": 4, "leaked-list": 3, "midnight-meeting": 3, "data-edit": 3, "staff-order": 2, "knock-ignored": 2, "world-react": 3, "loud-soft": 3, "mosque-gather": 2, "mosque-coop": 3, "mosque-kiosk": 3}
+ANIM_SFX = {"house-fire-rebuild": [("impact", 0.3), ("pop", 0.3)], "school-repair": [("tick", 0.3), ("ding", 0.3)], "budget-stamp": [("pop", 0.25), ("impact", 0.45)], "calendar": [("tick", 0.3)], "truck-delivery": [("pop", 0.3)], "factory": [("pop", 0.25), ("pop", 0.25)], "house-wait": [], "evidence-swap": [("whoosh", 0.35), ("pop", 0.3)], "police-lineup": [("pop", 0.3), ("whoosh", 0.3)], "evidence-missing": [("pop", 0.25), ("tick", 0.3)], "court-gavel": [("impact", 0.5)], "hold-promise": [("pop", 0.3), ("impact", 0.4)], "wealth-vs-salary": [("pop", 0.3), ("riser", 0.3)], "door-missing": [("pop", 0.3), ("impact", 0.4)], "number-drop": [("pop", 0.3), ("impact", 0.4)], "kitchen-prep": [("whoosh", 0.3), ("pop", 0.3), ("ding", 0.3), ("ding", 0.3), ("ding", 0.3)], "harbor-build": [("impact", 0.45), ("whoosh", 0.35), ("pop", 0.3)], "tv-news": [("pop", 0.3), ("pop", 0.25)], "family-table": [("pop", 0.3), ("ding", 0.3)], "deal-handshake": [("riser", 0.25), ("impact", 0.4)], "lng-plant": [("riser", 0.25), ("whoosh", 0.35), ("ding", 0.3)], "worker-crowd": [("tick", 0.3)], "long-road": [("ding", 0.3), ("pop", 0.25), ("pop", 0.25)], "local-economy": [("pop", 0.3), ("ding", 0.3)], "thanks-workers": [("pop", 0.25), ("pop", 0.25), ("pop", 0.25), ("pop", 0.25)], "leaked-list": [("whoosh", 0.3), ("tick", 0.25), ("ding", 0.35)], "midnight-meeting": [("impact", 0.35), ("pop", 0.3), ("impact", 0.4)], "data-edit": [("pop", 0.3), ("ding", 0.3), ("ding", 0.35)], "staff-order": [("whoosh", 0.25), ("impact", 0.35)], "knock-ignored": [("pop", 0.35), ("pop", 0.35), ("pop", 0.35), ("impact", 0.35)], "world-react": [("pop", 0.3), ("impact", 0.35), ("pop", 0.25)], "loud-soft": [("impact", 0.4), ("whoosh", 0.35), ("pop", 0.25)], "mosque-gather": [("pop", 0.3), ("ding", 0.3)], "mosque-coop": [("pop", 0.3), ("whoosh", 0.35), ("ding", 0.3)], "mosque-kiosk": [("pop", 0.3), ("ding", 0.3), ("ding", 0.25)]}
 
 
 class PlanError(Exception):
@@ -113,6 +113,9 @@ def validate(plan: dict, duration: float, icons: set[str]) -> list[str]:
         warn.append(f"{what}: ikon '{name}' tidak ada di lucide → pakai '{fixed}'")
         obj["icon"] = fixed
 
+    for i, st in enumerate(plan.get("stickers", []) or []):
+        chk_time(st, f"sticker[{i}]")
+        chk_icon(st, f"sticker[{i}]")
     for i, h in enumerate(plan.get("headlines", [])):
         chk_time(h, f"headline[{i}]")
         if not h.get("title"):
@@ -230,6 +233,8 @@ def auto_zooms(sentences: list[dict], broll: list[dict], emphasis: list[dict]) -
     # zoom tegas memotong zoom kalimat yang bertumpuk dengannya
     for e in emphasis:
         ez = {"start": e["start"], "end": e["end"], "scale": e.get("scale", 1.3)}
+        if "from" in e:  # zoom pelan: mulai dari `from` lalu halus ke `scale` (mis. zoom out perlahan)
+            ez["from"] = e["from"]
         cut: list[dict] = []
         for z in zooms:
             if z["end"] <= ez["start"] or z["start"] >= ez["end"]:
@@ -392,7 +397,7 @@ def sfx_cues(plan: dict, has_number_riser: bool = True) -> list[dict]:
     if any(x["start"] < 0.3 for x in plan.get("cutaways", []) + plan.get("headlines", [])):
         add("impact", 0.0, 0.45)
     tr_sfx = {"flash": [("impact", 0.0, 0.32), ("whoosh", -0.1, 0.35)], "zoom": [("whoosh", -0.12, 0.45)],
-              "whip": [("whoosh", -0.08, 0.5)], "glitch": [("glitch", 0.0, 0.35)], "cut": [("pop", 0.0, 0.3)]}
+              "whip": [("whoosh", -0.08, 0.5)], "glitch": [("glitch", 0.0, 0.35)], "bar": [("whoosh", -0.05, 0.45)], "cut": [("pop", 0.0, 0.3)]}
     for c in plan.get("cutaways", []):
         for name, dt, vol in tr_sfx[c.get("in", "flash")]:
             add(name, c["start"] + dt, vol)
@@ -431,7 +436,8 @@ def sfx_cues(plan: dict, has_number_riser: bool = True) -> list[dict]:
         add("pop", plan["cta"]["start"], 0.45)
         add("ding", plan["cta"]["start"] + 0.25, 0.25)
     for z in plan.get("emphasis", []):
-        add("bass_drop", z["start"], 0.25)
+        if "from" not in z:
+            add("bass_drop", z["start"], 0.25)
 
     level = float(plan.get("sfxLevel", 1.0))
     for c in plan.get("sfx", []):  # SFX tambahan manual dari plan
@@ -502,6 +508,13 @@ def build_props(root: Path, job: str) -> tuple[dict, list[str]]:
         if b["type"] in ("photo", "phone") and not b.get("src"):
             raise PlanError(f"broll {b['type']} di {b['start']} dtk butuh 'file' (nama file di folder footage)")
     footage.resolve_files(root, job, fdir, [c for c in plan.get("cutaways", []) if c.get("file")], warnings, "cutaway", kind_key="media")
+    stickers = plan.get("stickers", []) or []
+    for i, st in enumerate(stickers):
+        if not st.get("icon") and not st.get("file") and not st.get("src"):
+            raise PlanError(f"sticker[{i}]: butuh 'icon' (nama lucide) atau 'file' (foto di folder footage)")
+        if st.get("pos") and st["pos"] not in ("bl", "br", "tl", "tr", "ml", "mr"):
+            raise PlanError(f"sticker[{i}]: pos '{st['pos']}' tidak dikenal (bl/br/tl/tr/ml/mr)")
+    footage.resolve_files(root, job, fdir, [x for x in stickers if x.get("file")], warnings, "sticker", kind_key="media")
     cws_sorted = sorted(plan.get("cutaways", []), key=lambda c: c["start"])
     for a, b in zip(cws_sorted, cws_sorted[1:]):  # disambung langsung → tanpa celah wajah
         if abs(b["start"] - a["end"]) <= 0.05:
@@ -624,6 +637,8 @@ def build_props(root: Path, job: str) -> tuple[dict, list[str]]:
         "logo": logo,
         "cutFx": cut_fx,
         "palette": plan.get("palette", brand["palette"]),
+        "style": plan.get("style", "editorial"),
+        "stickers": plan.get("stickers", []) or [],
         "headWidth": float(plan.get("headWidth", 0.38)),
         "backgrounds": backgrounds,
         "defaultBackground": plan.get("defaultBackground", "spotlight"),

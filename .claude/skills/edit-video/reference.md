@@ -15,7 +15,7 @@ Contoh lengkap yang sudah teruji: `examples/plan-psel.json` di folder skill ini.
   "captions": true,            // subtitle per kata (default true)
   "progressBar": true,         // garis progres neon di atas (default true)
   "sfxLevel": 1.0,             // pengali volume semua SFX
-  "emphasis": [ { "start": 2.45, "end": 3.75, "scale": 1.3 } ],  // zoom tegas + bass drop
+  "emphasis": [ { "start": 2.45, "end": 3.75, "scale": 1.3 } ],  // zoom tegas + bass drop; tambah "from": 1.08, "scale": 1.0 = zoom out pelan (tanpa bass drop)
   "zooms": null,               // biarkan kosong → punch-in otomatis tiap kalimat bergantian
   "headlines": [ ... ],
   "stepTracker": null,
@@ -24,6 +24,23 @@ Contoh lengkap yang sudah teruji: `examples/plan-psel.json` di folder skill ini.
   "sfx": [ { "name": "riser", "start": 10.2, "volume": 0.3 } ]   // tambahan manual (opsional)
 }
 ```
+
+### style — gaya tampilan (default `"editorial"`, koreksi user 29-12-2026)
+- **Semua tulisan Inter Bold, lurus** (tidak ada yang miring/serif/italic), warna merah brand, badan dipotong AI.
+- **Tanpa `pill`** (label di atas layar) dan **tanpa `stickers`** (kotak putih berikon) — jangan dipakai.
+- Headline: pengantar kecil di label putih + judul kapital di blok merah/hitam bergantian (tanpa ikon).
+- Subtitle: pil putih kecil, maks 3 kata, kata aktif di kotak merah.
+- Footage `fit: "contain"` (berita/screenshot) jadi polaroid lurus di atas kertas abu-abu, kredit `source` di pil hitam.
+- **Perbanyak animasi ilustrasi berkarakter manusia** (`anim`, lihat tabel) — kecuali user minta porsi lain
+  (mis. "animasi 30% saja, sisanya muka, fakta, foto/video").
+- Foto tokoh **tidak diblur** kecuali user minta.
+- `"style": "classic"` = gaya lama (neon, Anton).
+
+**Latar `"motion": "paper"`**: kertas abu-abu + sobekan merah/hitam — pakai bergantian dengan `spotlight`
+(mis. tiap pergantian poin) supaya mirip referensi.
+
+**Transisi `"bar"`**: garis merah vertikal menyapu layar (khas referensi) — utamakan untuk masuk/keluar
+footage berita & kutipan; `cut` untuk sambungan langsung.
 
 ### brand — gaya akun (TANYA user di awal: PAS Newsroom atau pribadi?)
 Dua brand sama-sama: teks putih/hitam, highlight & motion grafik merah #B41E27.
@@ -73,7 +90,7 @@ tulis teks pendek. Cek dengan `still --safe` (area merah = tertutup UI TikTok).
     grafik**). Saat `contain`, **jangan pasang B-roll/headline di waktu yang sama** (biar
     screenshot terbaca); subtitle tetap jalan.
   - `from`: detik mulai potongan video (default 0). `dim`: penggelapan 0–1 (default 0.3).
-- `motion`: `spotlight` (ruangan gelap + lampu sorot + kertas melayang — cocok untuk pembuka/
+- `motion`: `paper` (kertas abu-abu editorial), `spotlight` (ruangan gelap + lampu sorot + kertas melayang — cocok untuk pembuka/
   penutup/berita), `neon` (gradasi hijau + grid), `particles` (titik neon melayang).
 - `query` (opsional, butuh `PEXELS_API_KEY`): kata kunci bahasa Inggris untuk stok Pexels.
   Tanpa key → otomatis jadi motion. Utamakan `file` dari user.
@@ -148,6 +165,29 @@ penuh lain lalu kembali. Pembicara TIDAK harus selalu tampil.
   | `door-missing` | [UU ada, nggak dipasang] | gedung `texts.law` (UU PERAMPASAN ASET), daun pintu jatuh → kusen kosong garis putus `texts.missing` (HARTA TAK WAJAR), kantong uang lewat bebas |
   | `number-drop` | [angka awal, angka akhir] | batang tinggi `texts.from` (label `fromLabel`) → panah turun → batang pendek `to` (label `toLabel`), tinggi sebanding. `texts.unit` = judul di atas (mis. "IPMS MBG") |
   | `kitchen-prep` | [kompor, menu, cek1, cek2, cek3] | meja dapur + kompor menyala + uap, papan `texts.menu`, lalu daftar `texts.checks` ("Stok beras,Sanitasi,Jadwal masak") dicentang satu per satu di beats[2..] |
+  | `harbor-build` | [patok, kapal sandar, pekerja] | laut + dermaga tumbuh, palu memukul patok pertama (gelombang), kapal datang & sandar, pekerja lokal muncul di dermaga |
+  | `tv-news` ⬆ | [angka muncul, penonton bertanya] | TV "LIVE" + ticker berjalan, `texts.headline` besar di layar; 2 warga menunjuk & tanda tanya |
+  | `family-table` ⬆ | [makanan datang, gembira] | keluarga duduk di meja makan di bawah lampu, piring kosong + "?" → nasi lauk beruap → angkat tangan, hati melayang |
+  | `deal-handshake` ⬆ | [uang menumpuk, salaman] | dua pihak (`texts.left/right`) berjalan bertemu, tumpukan uang tumbuh + `texts.amount`, salaman dengan kilau |
+  | `lng-plant` ⬆ | [produksi, kapal berangkat, tiba] | kilang: tangki terisi + api suar + `texts.prod`; kapal LNG (`texts.share`) berlayar ke pulau bendera (`texts.dest`) |
+  | `long-road` ⬆ | [sampai tahap, tahap berikut…] | pekerja berhelm berjalan di jalan bertiang tahapan (`texts.stages` dipisah koma, `texts.reach` = indeks tahap yang dicapai), sisanya redup |
+  | `worker-crowd` | [hitung] | barisan pekerja berhelm berjalan + angka `texts.count` menghitung naik, `texts.unit` |
+  | `local-economy` | [direkrut, usaha tumbuh] | warga dapat helm proyek (`texts.left`), warung tumbuh + koin (`texts.right`) |
+  | `thanks-workers` | [orang 1..4] | 4 orang (`texts.labels` dipisah koma) muncul & melambai; `texts.kind: "masjid"` = warga berpeci/berhijab |
+  | `leaked-list` ⬆ | [daftar muncul, nomor terisi, hasil sama] | kartu `texts.left` berisi `count` nomor (nama disensor) → kartu `texts.right` identik + ✓ + "=" + `texts.match` |
+  | `midnight-meeting` ⬆ | [diskors, hasil diumumkan, bukan voting] | jendela bulan + jam ke tengah malam, orang duduk di meja rapat, `texts.skors`, papan bar `texts.board`, kotak `texts.vote` dicoret |
+  | `data-edit` ⬆ | [perintah, data diubah, lolos] | monitor `texts.boss` + gelembung `texts.order`; formulir `texts.form` (`texts.items` koma) ✗→✓ "TIDAK MEMENUHI SYARAT"→"MEMENUHI SYARAT"; pegawai `texts.worker` mengetik; `texts.lolos` |
+  | `staff-order` ⬆ | [bisik, pasal masuk] | `texts.boss` membisiki `texts.staff` (`texts.whisper`), kertas `texts.pasal`/`pasalSub` diselipkan ke dokumen `texts.doc` |
+  | `knock-ignored` ⬆ | [ketuk1..n, diabaikan] | `texts.who` (rambut abu, kacamata) mengetuk pintu `texts.door`, hitungan 1x..nx (+`texts.year`), lalu `texts.ignored` + angkat bahu |
+  | `world-react` ⬆ | [bicara 1&2, bicara 3, negara 4 pelan] | 4 tokoh berbendera di podium (`texts.labels` koma; bendera ru/cn/my/id), layar "AS → Kuba" (`texts.title`); gelembung `texts.left`, `texts.mid`, lalu gelembung abu kecil `texts.right` + keringat |
+  | `loud-soft` ⬆ | [teriak, raksasa datang, bisik] | `texts.me` pakai toa teriak `texts.loud` ke `texts.small`; raksasa `texts.big` masuk, toa jatuh, karakter mengecil + bisikan `texts.soft` |
+  | `mosque-gather` ⬆ | [berkumpul, saling bantu] | warga berpeci/berhijab berjalan ke masjid (`texts.gather`), kotak bantuan berpindah tangan + hati (`texts.help`) |
+  | `mosque-coop` ⬆ | [produksi, distribusi, penerima] | masjid (`texts.left`) + pekerja mengemas kotak (`texts.prod`) → mobil bak ke toko `texts.store` (`texts.dist`) → penerima berhijab (`texts.who`) + hati |
+  | `mosque-kiosk` ⬆ | [kios dibangun, rapi, tenang] | kios berdiri di serambi masjid (`texts.kiosk`), garis pembatas + ✓ (`texts.tidy`), orang beribadah duduk dengan cahaya lembut (`texts.calm`) |
+
+  ⬆ = kanvas tinggi (karakter besar) — pakai sebagai **cutaway layar penuh**, tanpa `tags`.
+  Semua karakter memakai komponen `Human` di `src/broll/anim2.tsx` (berjalan, melambai, duduk, helm/peci/hijab).
+  Gaya default: **Inter Bold, semua tulisan lurus (tidak miring), tanpa label atas (`pill`), tanpa `stickers`**.
   Adegan baru: tambah di `src/broll/anim.tsx` + `ANIM_SCENES/ANIM_BEATS/ANIM_SFX` di `pipeline/plan.py`.
   ```json
   { "start": 12.75, "end": 20.4, "kind": "anim", "scene": "house-fire-rebuild", "in": "whip",
@@ -187,7 +227,7 @@ penuh lain lalu kembali. Pembicara TIDAK harus selalu tampil.
 - `object`: ikon lucide raksasa berputar 3D + label `[ label ]`. Untuk benda/konsep tunggal
   (uang → `Banknote`, listrik → `Zap`, sampah → `Trash`, rumah sakit → `Hospital`).
 
-**Transisi** `in` / `out`: `flash` (kilat putih + impact, default masuk), `zoom` (default keluar),
+**Transisi** `in` / `out`: `bar` (sapuan garis merah — utama di gaya editorial), `flash` (kilat putih + impact, default masuk), `zoom` (default keluar),
 `whip` (geser cepat — cocok ke footage/berita), `glitch` (hal negatif/mengejutkan), `cut`.
 SFX transisi otomatis. Variasikan, jangan pakai yang sama berturut-turut.
 
@@ -239,7 +279,7 @@ terlihat. Karena ruangnya terbatas: checklist/lokasi maks 5 item, icons maks 3, 
 | `warning` | `title`, `items[]`, `icon` | Risiko, bahaya, "tapi..." |
 | `compare` | `left{title,items,good}`, `right{...}` | Mitos vs fakta, salah vs benar |
 | `statement` | `text`, `highlight[]` | Kalimat kunci / penutup (subtitle otomatis disembunyikan) |
-| `photo` | `file`, `label`, `caption`, `focus`, `contain` | **Orang yang dibahas** (foto tokoh + nama di pita neon), logo instansi, screenshot kecil. `focus` = posisi CSS (default "50% 25%" = wajah). `contain: true` untuk screenshot |
+| `photo` | `file`, `label`, `caption`, `focus`, `contain` | **Orang yang dibahas** (foto tokoh + nama di pita neon), logo instansi, screenshot kecil. `focus` = posisi CSS (default "50% 25%" = wajah). `contain: true` untuk screenshot. `blur` (px, mis. 28) = **sensor wajah** — untuk orang yang dituduh/disebut namanya tapi belum terbukti (hindari UU ITE); nama tetap tampil di pita |
 | `phone` | `file` (footage), `caption` | Rekaman layar HP / screenshot aplikasi |
 
 `times[]` = detik munculnya tiap item → samakan dengan detik kata itu diucapkan (lihat words.json).

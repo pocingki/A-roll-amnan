@@ -1,7 +1,8 @@
 import React from "react";
 import { AbsoluteFill, Img, Loop, OffthreadVideo, Sequence, interpolate, random, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Background, MotionBgStyle } from "../types";
-import { C } from "../theme";
+import { C, PAPER, INK } from "../theme";
+import { PaperGrain } from "./PaperGrain";
 
 const FADE = 8;
 
@@ -127,8 +128,21 @@ const Particles: React.FC = () => {
   );
 };
 
+// kertas abu-abu gaya editorial: butiran halus + bayangan tepi + kertas sobek warna aksen samar di sudut
+const Paper: React.FC = () => {
+  const frame = useCurrentFrame();
+  const d = Math.sin(frame / 90) * 6;
+  return (
+    <AbsoluteFill style={{ background: PAPER }}>
+      <PaperGrain />
+      <div style={{ position: "absolute", left: -120 + d, top: 380, width: 360, height: 90, background: C.neon, opacity: 0.85, transform: "rotate(-14deg)" }} />
+      <div style={{ position: "absolute", right: -140 - d, top: 1240, width: 420, height: 100, background: INK, opacity: 0.85, transform: "rotate(10deg)" }} />
+    </AbsoluteFill>
+  );
+};
+
 export const MotionBg: React.FC<{ style: MotionBgStyle }> = ({ style }) =>
-  style === "neon" ? <Neon /> : style === "particles" ? <Particles /> : <Spotlight />;
+  style === "neon" ? <Neon /> : style === "particles" ? <Particles /> : style === "paper" ? <Paper /> : <Spotlight />;
 
 type Area = { top: number; bottom: number; left: number; right: number };
 

@@ -1,8 +1,9 @@
 import React from "react";
 import { AbsoluteFill, Easing, Img, Loop, OffthreadVideo, interpolate, random, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import type { Cutaway as CW, KineticLine, Transition } from "../types";
-import { C, FONT, FONT_BLOCK, FONT_SCRIPT, SAFE, SHADOW, toneColor, txt } from "../theme";
+import { C, FONT, FONT_BLOCK, FONT_CAP, FONT_SCRIPT, FONT_SERIF, INK, PAPER, SAFE, SHADOW, ST, toneColor, txt } from "../theme";
 import { MotionBg } from "./Backgrounds";
+import { PaperGrain } from "./PaperGrain";
 import { Icon } from "./Icon";
 import { AnimBody, animHeight } from "../broll/anim";
 
@@ -58,6 +59,34 @@ const Footage: React.FC<{ cw: CW }> = ({ cw }) => {
       {cw.source}
     </div>
   ) : null;
+  if (contain && ST.editorial) {
+    // gaya editorial: polaroid miring (bingkai putih + selotip warna aksen) di atas kertas abu-abu
+    const pad = 18;
+    const inW = 1080 - box.left - box.right - pad * 2;
+    const inH = box.height - pad * 2;
+    return (
+      <AbsoluteFill style={{ background: PAPER }}>
+        <PaperGrain />
+        <div style={{ position: "absolute", ...box, transform: `scale(${interpolate(frame, [0, 10], [1.04, 1], { extrapolateRight: "clamp" })})` }}>
+          <div style={{ position: "absolute", left: -34, top: box.height * 0.18, width: 120, height: box.height * 0.7, background: C.neon, transform: "rotate(4deg)" }} />
+          <div style={{ position: "absolute", right: -30, top: -30, width: 170, height: 70, background: C.neon, transform: "rotate(18deg)", opacity: 0.95 }} />
+          <div style={{ position: "absolute", inset: 0, background: "#fff", padding: pad, boxSizing: "border-box", boxShadow: "0 30px 60px rgba(0,0,0,0.35)" }}>
+            <div style={{ position: "relative", width: inW, height: inH, overflow: "hidden", background: cw.page === "dark" ? "#111" : "#fff" }}>
+              <div style={{ position: "relative", width: "100%", height: "100%", transform: `scale(${z})`, transformOrigin: `${fx * 100}% ${fy * 100}%` }}>
+                <Media cw={cw} fit="contain" />
+                <Marks cw={cw} boxW={inW} boxH={inH} contain />
+              </div>
+            </div>
+          </div>
+        </div>
+        {cw.source ? (
+          <div style={{ position: "absolute", left: SAFE.left, top: box.top - 74, padding: "6px 16px", borderRadius: 8, background: INK, color: "#fff", fontFamily: FONT_CAP, fontSize: 24, fontWeight: 700 }}>
+            {cw.source}
+          </div>
+        ) : null}
+      </AbsoluteFill>
+    );
+  }
   return (
     <AbsoluteFill style={{ background: "#000" }}>
       {contain ? (
@@ -179,11 +208,13 @@ const KLine: React.FC<{ l: KineticLine; appearF: number }> = ({ l, appearF }) =>
         style={{
           ...common,
           fontFamily: FONT_SCRIPT,
+          fontStyle: "normal",
+          fontWeight: ST.editorial ? 800 : undefined,
           color: txt(col),
-          fontSize: fitSize(l.text, 120, 0.42),
+          fontSize: ST.editorial ? fitSize(l.text, 96, 0.52) : fitSize(l.text, 120, 0.42),
           textShadow: glow,
           transform: `scale(${interpolate(a, [0, 1], [1.4, 1])})`,
-          margin: "-18px 0 -10px",
+          margin: ST.editorial ? "2px 0" : "-18px 0 -10px",
         }}
       >
         {l.text}
@@ -203,10 +234,11 @@ const KLine: React.FC<{ l: KineticLine; appearF: number }> = ({ l, appearF }) =>
           position: "relative",
           margin: "10px 0 6px",
           padding: "6px 26px 12px",
-          fontFamily: FONT,
-          fontWeight: 800,
-          fontSize: fitSize(l.text, 104, 0.62),
-          letterSpacing: -1,
+          fontFamily: ST.editorial ? FONT_SERIF : FONT,
+          fontWeight: ST.editorial ? 900 : 800,
+          fontSize: ST.editorial ? fitSize(l.text, 96, 0.66) : fitSize(l.text, 104, 0.62),
+          letterSpacing: ST.editorial ? 0 : -1,
+          textTransform: ST.editorial ? "uppercase" : undefined,
           color: C.onAccent,
           transform: `scale(${interpolate(a, [0, 1], [1.15, 1])})`,
         }}
@@ -233,9 +265,10 @@ const KLine: React.FC<{ l: KineticLine; appearF: number }> = ({ l, appearF }) =>
           fontFamily: FONT_BLOCK,
           color: txt(col),
           textTransform: "uppercase",
-          fontSize: fitSize(l.text, 190, 0.52),
+          fontSize: ST.editorial ? fitSize(l.text, 170, 0.74) : fitSize(l.text, 190, 0.52),
+          fontWeight: ST.editorial ? 900 : undefined,
           textShadow: glow,
-          letterSpacing: 2,
+          letterSpacing: ST.editorial ? 0 : 2,
           transform: `scale(${interpolate(a, [0, 1], [1.6, 1])})`,
         }}
       >
@@ -248,10 +281,11 @@ const KLine: React.FC<{ l: KineticLine; appearF: number }> = ({ l, appearF }) =>
     <div
       style={{
         ...common,
-        fontFamily: FONT,
-        fontWeight: 800,
+        fontFamily: ST.editorial ? FONT_SERIF : FONT,
+        fontWeight: ST.editorial ? (big ? 900 : 700) : 800,
+        fontStyle: "normal",
         color: txt(col),
-        fontSize: big ? fitSize(l.text, 130, 0.58) : fitSize(l.text, 58, 0.55),
+        fontSize: big ? (ST.editorial ? fitSize(l.text, 120, 0.62) : fitSize(l.text, 130, 0.58)) : fitSize(l.text, 58, 0.55),
         textShadow: big ? `${SHADOW}, ${glow}` : SHADOW,
         letterSpacing: big ? -2 : 0,
         transform: `translateY(${interpolate(a, [0, 1], [40, 0])}px)`,
@@ -464,7 +498,7 @@ const AnimShot: React.FC<{ cw: CW }> = ({ cw }) => {
   return (
     <AbsoluteFill>
       <DarkStage cw={cw} glow="rgba(220,30,40,0.45)" />
-      <AbsoluteFill style={{ alignItems: "center", justifyContent: "flex-start", paddingTop: lines.length ? 330 : 420, transform: `scale(${drift})` }}>
+      <AbsoluteFill style={{ alignItems: "center", justifyContent: "flex-start", paddingTop: lines.length ? 330 : h > 1000 ? 330 : 420, transform: `scale(${drift})` }}>
         {lines.length ? (
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", maxWidth: 760, height: 190, justifyContent: "flex-end", marginBottom: 20 }}>
             {lines.map((l, i) => (
@@ -483,9 +517,17 @@ const AnimShot: React.FC<{ cw: CW }> = ({ cw }) => {
 };
 
 // ---------- transisi ----------
-const transitionStyle = (tr: Transition, p: number, seed: string): { style: React.CSSProperties; flash: number } => {
+const transitionStyle = (tr: Transition, p: number, seed: string, out = false): { style: React.CSSProperties; flash: number; bar?: number } => {
   // p: 0 = belum tampil, 1 = tampil penuh
   switch (tr) {
+    case "bar": {
+      // garis warna aksen vertikal menyapu kiri → kanan; isi terbuka (masuk) / tertutup (keluar) di belakangnya
+      const e = Easing.inOut(Easing.cubic)(p);
+      if (p >= 1) return { style: {}, flash: 0 };
+      return out
+        ? { style: { clipPath: `inset(0 0 0 ${(1 - e) * 100}%)` }, flash: 0, bar: 1 - e }
+        : { style: { clipPath: `inset(0 ${(1 - e) * 100}% 0 0)` }, flash: 0, bar: e };
+    }
     case "flash":
       return { style: { opacity: p > 0.15 ? 1 : 0, transform: `scale(${interpolate(p, [0, 1], [1.18, 1])})` }, flash: p < 1 ? Math.sin(p * Math.PI) : 0 };
     case "zoom":
@@ -587,10 +629,14 @@ const Quote: React.FC<{ cw: CW }> = ({ cw }) => {
   const photoW = 540;
   const textLeft = right ? SAFE.left : 1080 - SAFE.right - Q_TEXT_W;
   return (
-    <AbsoluteFill style={{ background: "#07090a" }}>
-      <AbsoluteFill style={{ filter: "blur(36px) brightness(0.3) saturate(0.7)", transform: "scale(1.25)" }}>
-        <Img src={staticFile(cw.src!)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-      </AbsoluteFill>
+    <AbsoluteFill style={{ background: ST.editorial ? PAPER : "#07090a" }}>
+      {ST.editorial ? (
+        <PaperGrain />
+      ) : (
+        <AbsoluteFill style={{ filter: "blur(36px) brightness(0.3) saturate(0.7)", transform: "scale(1.25)" }}>
+          <Img src={staticFile(cw.src!)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        </AbsoluteFill>
+      )}
       <AbsoluteFill style={{ background: `radial-gradient(ellipse at ${right ? 25 : 75}% 50%, ${C.glowSoft} 0%, rgba(0,0,0,0) 60%)`, opacity: 0.5 }} />
       {cw.cutoutSrc && cw.cw && cw.ch ? (
         (() => {
@@ -714,7 +760,7 @@ const Quote: React.FC<{ cw: CW }> = ({ cw }) => {
         >
           “
         </div>
-        <div style={{ fontSize: size, fontWeight: 800, lineHeight: 1.22, color: C.white, textShadow: SHADOW, marginTop: 10, width: Q_TEXT_W, overflowWrap: "break-word" }}>
+        <div style={{ fontSize: size * (ST.editorial ? 0.95 : 1), fontWeight: ST.editorial ? 900 : 800, fontFamily: ST.editorial ? FONT_SERIF : undefined, lineHeight: 1.22, color: ST.editorial ? INK : C.white, textShadow: ST.editorial ? "none" : SHADOW, marginTop: 10, width: Q_TEXT_W, overflowWrap: "break-word" }}>
           {tokens.map((t, i) => {
             const at = t0 + ((t1 - t0) * i) / Math.max(1, tokens.length);
             const o = interpolate(frame, [at, at + 6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
@@ -725,7 +771,7 @@ const Quote: React.FC<{ cw: CW }> = ({ cw }) => {
                     display: "inline-block",
                     opacity: o,
                     transform: `translateY(${(1 - o) * 18}px)`,
-                    ...(t.hl ? { background: C.neon, color: C.onAccent, borderRadius: 10, padding: "0 12px", margin: "2px 0", textShadow: "none" } : {}),
+                    ...(t.hl ? { background: C.neon, color: C.onAccent, borderRadius: ST.editorial ? 2 : 10, padding: "0 12px", margin: "2px 0", textShadow: "none" } : {}),
                   }}
                 >
                   {t.w}
@@ -739,10 +785,10 @@ const Quote: React.FC<{ cw: CW }> = ({ cw }) => {
             <div style={{ background: C.neon, color: C.onAccent, fontSize: Math.min(34, Math.floor((Q_TEXT_W - 40) / Math.max(1, cw.name.length * 0.68))), fontWeight: 900, padding: "8px 20px", borderRadius: 8, letterSpacing: 1, textTransform: "uppercase", whiteSpace: "nowrap", textAlign: "center" }}>
               {cw.name}
             </div>
-            {cw.role ? <div style={{ marginTop: 10, color: "rgba(255,255,255,0.8)", fontSize: 30, fontWeight: 700 }}>{cw.role}</div> : null}
+            {cw.role ? <div style={{ marginTop: 10, color: ST.editorial ? "rgba(20,20,20,0.8)" : "rgba(255,255,255,0.8)", fontSize: 30, fontWeight: 700 }}>{cw.role}</div> : null}
           </div>
         ) : null}
-        {cw.source ? <div style={{ marginTop: 18, color: "rgba(255,255,255,0.55)", fontSize: 22, fontWeight: 700, opacity: nameIn }}>{cw.source}</div> : null}
+        {cw.source ? <div style={{ marginTop: 18, color: ST.editorial ? "rgba(20,20,20,0.6)" : "rgba(255,255,255,0.55)", fontSize: 22, fontWeight: 700, opacity: nameIn }}>{cw.source}</div> : null}
       </div>
     </AbsoluteFill>
   );
@@ -757,7 +803,7 @@ export const CutawayScene: React.FC<{ cw: CW }> = ({ cw }) => {
   const inTr = cw.in ?? "flash";
   const outTr = cw.chainOut ? "cut" : cw.out ?? "zoom";
   const a = transitionStyle(inTr, pin, `i${cw.start}`);
-  const b = frame >= len - T_OUT ? transitionStyle(outTr, pout, `o${cw.start}`) : { style: {}, flash: 0 };
+  const b: { style: React.CSSProperties; flash: number; bar?: number } = frame >= len - T_OUT ? transitionStyle(outTr, pout, `o${cw.start}`, true) : { style: {}, flash: 0 };
   const body =
     cw.kind === "kinetic" ? (
       <Kinetic cw={cw} />
@@ -783,6 +829,9 @@ export const CutawayScene: React.FC<{ cw: CW }> = ({ cw }) => {
         <AbsoluteFill style={a.style}>{body}</AbsoluteFill>
       </AbsoluteFill>
       {flash > 0.01 ? <AbsoluteFill style={{ background: "#fff", opacity: flash * 0.7, mixBlendMode: "screen" }} /> : null}
+      {[a.bar, b.bar].map((x, i) =>
+        x !== undefined ? <div key={i} style={{ position: "absolute", top: 0, bottom: 0, left: x * 1180 - 110, width: 110, background: C.neon, boxShadow: "0 0 30px rgba(0,0,0,0.4)" }} /> : null,
+      )}
     </AbsoluteFill>
   );
 };
